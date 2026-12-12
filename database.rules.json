@@ -1,0 +1,16 @@
+{
+  "rules": {
+    "lobby": {
+      "$tc": {
+        ".read": "auth != null",
+        ".write": "auth != null"
+      }
+    },
+    "games": {
+      "$gid": {
+        ".read": "auth != null",
+        ".write": "auth != null && ((!data.exists() && (newData.child('w/uid').val() === auth.uid || newData.child('b/uid').val() === auth.uid)) || data.child('w/uid').val() === auth.uid || data.child('b/uid').val() === auth.uid || (data.child('status').val() === 'waiting' && (newData.child('w/uid').val() === auth.uid || newData.child('b/uid').val() === auth.uid)))"
+      }
+    }
+  }
+}

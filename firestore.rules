@@ -1,0 +1,28 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // O'yinchi profili: nik, reyting, statistika. Hamma ko'radi, faqat egasi o'zgartiradi.
+    match /users/{uid} {
+      allow read: if request.auth != null;
+      allow create: if request.auth != null && request.auth.uid == uid
+        && request.resource.data.nick is string
+        && request.resource.data.nick.matches('^[A-Za-z0-9_]{3,16}$')
+        && request.resource.data.rating == 1200;
+      allow update: if request.auth != null && request.auth.uid == uid
+        && request.resource.data.nick == resource.data.nick;
+
+      // O'ynalgan o'yinlar tarixi
+      match /games/{gid} {
+        allow read: if request.auth != null;
+        allow create: if request.auth != null && request.auth.uid == uid;
+      }
+    }
+
+    // Niklar band qilinadi (bir xil nik ikki kishida bo'lmasligi uchun)
+    match /nicks/{nick} {
+      allow read: if request.auth != null;
+      allow create: if request.auth != null && request.resource.data.uid == request.auth.uid;
+    }
+  }
+}
