@@ -38,6 +38,7 @@ async function boot() {
       if (u) { await loadProfile(); }
       O.ready = true; paintAll(); joinFromUrl();
       if (u && O.prof) resume();
+      if (u && !O.prof && G.phase !== 'online') openProfile();
       if (G.phase === 'online' && !inGame()) FZ.say(O.user && O.prof ? 'Vaqt nazoratini tanlang va raqib qidiring yoki do‘stingizni taklif qiling.' : O.user ? 'Xush kelibsiz! Avval nik tanlang.' : 'Onlayn o‘ynash uchun Google hisobingiz bilan kiring.');
     });
   } catch (e) {
@@ -50,17 +51,29 @@ async function loadProfile() {
   try {
     const d = await fs.getDoc(fs.doc(O.fs, 'users', O.user.uid));
     O.prof = d.exists() ? d.data() : null;
-    if (O.prof) loadHistory();
+    if (O.prof) { syncPuzzle(); loadHistory(); }
   } catch (e) { console.error(e); O.authErr = 'Profilni o‘qib bo‘lmadi. Firestore qoidalarini tekshiring.'; }
 }
 async function loadHistory() {
   const { fs } = O.sdk;
   try {
-    const q = fs.query(fs.collection(O.fs, 'users', O.user.uid, 'games'), fs.orderBy('at', 'desc'), fs.limit(10));
+    const q = fs.query(fs.collection(O.fs, 'users', O.user.uid, 'games'), fs.orderBy('at', 'desc'), fs.limit(20));
     const r = await fs.getDocs(q);
     O.hist = r.docs.map(d => ({ id: d.id, ...d.data() }));
     paintAll();
   } catch (e) { console.error(e); }
+}
+
+/* ---------- Masala reytingini profil bilan bog'lash ---------- */
+function syncPuzzle() {
+  const P = FZ.P;
+  if (typeof O.prof.pr === 'number') { P.rating = O.prof.pr; FZ.pSave(); if (G.phase === 'puzzle') FZ.render(); }
+  else puzzleRated(P.rating);
+}
+async function puzzleRated(r) {
+  if (!O.user || !O.prof) return;
+  O.prof.pr = r;
+  try { const { fs } = O.sdk; await fs.updateDoc(fs.doc(O.fs, 'users', O.user.uid), { pr: r }); } catch (e) { console.error(e); }
 }
 
 /* ---------- Kirish / chiqish / nik ---------- */
@@ -94,9 +107,29 @@ async function saveNick(nick) {
     });
     O.nickErr = ''; await loadProfile(); paintAll(); joinFromUrl();
     FZ.say(`Tayyor, ${nick}! Endi raqib qidirishingiz mumkin.`, 'good');
+    if (G.phase === 'profile') renderProfile();
   } catch (e) {
     O.nickErr = e.message === 'taken' ? 'Bu nik band. Boshqasini tanlang.' : 'Saqlab bo‘lmadi: ' + (e.code || e.message);
     paintAll();
+  }
+}
+async function changeNick(nick) {
+  const { fs } = O.sdk; nick = nick.trim();
+  if (nick === O.prof.nick) { O.editNick = false; renderProfile(); return; }
+  if (!/^[A-Za-z0-9_]{3,16}$/.test(nick)) { O.nickErr = 'Nik 3–16 belgidan iborat bo‘lsin: lotin harflari, raqamlar yoki _'; renderProfile(); return; }
+  try {
+    await fs.runTransaction(O.fs, async tx => {
+      const nr = fs.doc(O.fs, 'nicks', nick.toLowerCase());
+      const same = nick.toLowerCase() === O.prof.nick.toLowerCase();
+      if (!same && (await tx.get(nr)).exists()) throw new Error('taken');
+      if (!same) { tx.set(nr, { uid: O.user.uid }); tx.delete(fs.doc(O.fs, 'nicks', O.prof.nick.toLowerCase())); }
+      tx.update(fs.doc(O.fs, 'users', O.user.uid), { nick });
+    });
+    O.nickErr = ''; O.editNick = false; await loadProfile(); paintAll(); renderProfile();
+    FZ.say(`Nik o‘zgartirildi: ${nick}`, 'good');
+  } catch (e) {
+    O.nickErr = e.message === 'taken' ? 'Bu nik band. Boshqasini tanlang.' : 'Saqlab bo‘lmadi: ' + (e.code || e.message);
+    renderProfile();
   }
 }
 const meP = () => ({ uid: O.user.uid, nick: O.prof.nick, rating: O.prof.rating });
@@ -427,15 +460,15 @@ function open() {
   FZ.setPhase('online'); FZ.render();
   if (!inGame()) FZ.say(O.user && O.prof ? 'Vaqt nazoratini tanlang va raqib qidiring yoki do‘stingizni taklif qiling.' : 'Onlayn o‘ynash uchun Google hisobingiz bilan kiring.');
 }
-function paintAll() { paintAccount(); if (G.phase === 'online') FZ.render(); }
+function paintAll() { paintAccount(); if (G.phase === 'online') FZ.render(); if (G.phase === 'profile') renderProfile(); }
 
 function paintAccount() {
   const el = $('#acct'); if (!el) return;
   if (O.err) { el.innerHTML = ''; return; }
   if (!O.ready) { el.innerHTML = '<small>Ulanmoqda…</small>'; return; }
   if (!O.user) { el.innerHTML = '<button id="aIn">Google orqali kirish</button>'; $('#aIn').onclick = signIn; return; }
-  el.innerHTML = `${O.prof ? `<b>${esc(O.prof.nick)}</b><small>Reyting: ${O.prof.rating}</small>` : '<small>Nik tanlanmagan</small>'}<button id="aOut">Chiqish</button>`;
-  $('#aOut').onclick = signOutNow;
+  el.innerHTML = `${O.prof ? `<b>${esc(O.prof.nick)}</b><small>Reyting: ${O.prof.rating}</small>` : '<small>Nik tanlanmagan</small>'}<button id="aProf">Profil</button> · <button id="aOut">Chiqish</button>`;
+  $('#aOut').onclick = signOutNow; $('#aProf').onclick = openProfile;
 }
 
 function bar(col) {
@@ -563,6 +596,72 @@ function renderGame(el, ctl) {
   $('#cFlip').onclick = () => { G.flip = !G.flip; FZ.render(); };
 }
 
+/* ---------- Profil sahifasi ---------- */
+function openProfile() {
+  if (busy()) { FZ.say('Avval joriy onlayn o‘yinni yakunlang.', 'bad'); return; }
+  O.editNick = false; O.nickErr = '';
+  FZ.setPhase('profile'); renderProfile();
+  if (O.user && O.prof) loadHistory();
+}
+const fdate = t => { if (!t) return ''; const d = t.toDate ? t.toDate() : new Date(t); return isNaN(d) ? '' : `${String(d.getDate()).padStart(2, '0')}.${String(d.getMonth() + 1).padStart(2, '0')}.${d.getFullYear()}`; };
+function renderProfile() {
+  const el = $('#profilePage'); if (!el || G.phase !== 'profile') return;
+  if (O.err) { el.innerHTML = `<div class="card2"><h3>Profil hozircha ishlamaydi</h3><p>${O.err === 'config' ? 'firebase-config.js sozlanmagan.' : 'Firebase’ga ulanib bo‘lmadi. Internetni tekshirib, sahifani yangilang.'}</p></div>`; return; }
+  if (!O.ready) { el.innerHTML = '<p class="pnote"><span class="spin"></span>Ulanmoqda…</p>'; return; }
+  if (!O.user) {
+    el.innerHTML = `<div class="card2"><h3>Profilingiz</h3><p>Reyting, o‘yinlar tarixi va statistikangizni saqlash uchun Google hisobingiz bilan kiring. Parol kerak emas.</p>
+      <button class="gbtn" id="pIn">${GSVG}Google orqali kirish</button>${O.authErr ? `<div class="err">${esc(O.authErr)}</div>` : ''}</div>`;
+    $('#pIn').onclick = signIn; return;
+  }
+  if (!O.prof) {
+    el.innerHTML = `<div class="card2"><h3>Xush kelibsiz! Nik tanlang</h3><p>Siz ${esc(O.user.email || '')} hisobi bilan kirdingiz. Boshqa o‘yinchilar sizni nik orqali ko‘radi: 3–16 belgi, lotin harflari, raqamlar yoki _.</p>
+      <input class="inp" id="pNick" maxlength="16" autocomplete="off" placeholder="masalan: Farzin_77" value="${esc(suggestNick())}">
+      ${O.nickErr ? `<div class="err">${esc(O.nickErr)}</div>` : ''}
+      <button class="bigbtn" id="pSave">Saqlash</button></div>`;
+    const inp = $('#pNick'); inp.focus();
+    $('#pSave').onclick = () => saveNick(inp.value);
+    inp.onkeydown = e => { if (e.key === 'Enter') saveNick(inp.value); };
+    return;
+  }
+  const p = O.prof, w = p.w || 0, d = p.d || 0, l = p.l || 0, n = w + d + l;
+  const pct = x => (n ? (x / n) * 100 : 0);
+  const head = O.editNick
+    ? `<div style="flex:1"><input class="inp" id="pNick" maxlength="16" value="${esc(p.nick)}" autocomplete="off">${O.nickErr ? `<div class="err">${esc(O.nickErr)}</div>` : ''}
+        <div class="pact"><button class="bigbtn" id="pNickOk">Saqlash</button><button class="bigbtn sec" id="pNickNo">Bekor qilish</button></div></div>`
+    : `<div><h1>${esc(p.nick)}<button class="pedit" id="pEdit">Nikni o‘zgartirish</button></h1>
+        <small>${esc(O.user.email || '')} · faqat siz ko‘rasiz</small><small>A’zo bo‘lgan sana: ${fdate(p.created) || '—'}</small></div>`;
+  const games = O.hist.map((x, i) => {
+    const c = x.res === 'w' ? ['#4fae6f', '✓'] : x.res === 'l' ? ['#de3f2c', '✗'] : ['#7a7168', '='];
+    return `<button class="hrow" data-h="${i}" style="width:100%;text-align:left"><i style="background:${c[0]}">${c[1]}</i><span>${esc(x.opp)} (${x.oppR}) · ${x.color === 'w' ? 'oqlar' : 'qoralar'}<br><small>${esc(x.tc)} · ${esc(x.why)} · ${fdate(x.at)}</small></span><span style="color:${x.delta > 0 ? '#6cc58a' : x.delta < 0 ? '#ef7a62' : 'var(--mut)'}">${x.delta > 0 ? '+' : ''}${x.delta}</span></button>`;
+  }).join('');
+  el.innerHTML = `<div class="phead"><div class="pav">${esc((p.nick || '?')[0])}</div>${head}</div>
+    <div class="pstats">
+      <div class="pstat"><span>Onlayn reyting</span><b>${p.rating}</b></div>
+      <div class="pstat"><span>Masala reytingi</span><b>${typeof p.pr === 'number' ? p.pr : FZ.P.rating}</b></div>
+      <div class="pstat"><span>O‘yinlar</span><b>${n}</b></div>
+      <div class="pstat"><span>G‘alaba foizi</span><b>${n ? Math.round(pct(w)) + '%' : '—'}</b></div>
+    </div>
+    <div class="psec"><h2>Natijalar</h2>
+      <div class="wdl"><i style="width:${pct(w)}%;background:#4fae6f"></i><i style="width:${pct(d)}%;background:#8a8075"></i><i style="width:${pct(l)}%;background:#de3f2c"></i></div>
+      <div class="wdlk"><span><b>${w}</b> g‘alaba</span><span><b>${d}</b> durang</span><span><b>${l}</b> mag‘lubiyat</span></div></div>
+    <div class="psec"><h2>Oxirgi onlayn o‘yinlar</h2>${games || '<p class="pnote">Hali onlayn o‘yin o‘ynalmadi.</p>'}${games ? '<p class="pnote">O‘yinni bossangiz, uning tahlili ochiladi.</p>' : ''}</div>
+    <div class="pact"><button class="bigbtn" id="pPlay">Onlayn o‘ynash</button><button class="bigbtn sec" id="pOut">Hisobdan chiqish</button></div>`;
+  if (O.editNick) {
+    const inp = $('#pNick'); inp.focus(); inp.select();
+    $('#pNickOk').onclick = () => changeNick(inp.value);
+    $('#pNickNo').onclick = () => { O.editNick = false; O.nickErr = ''; renderProfile(); };
+    inp.onkeydown = e => { if (e.key === 'Enter') changeNick(inp.value); if (e.key === 'Escape') $('#pNickNo').click(); };
+  } else $('#pEdit').onclick = () => { O.editNick = true; O.nickErr = ''; renderProfile(); };
+  $('#pPlay').onclick = () => open();
+  $('#pOut').onclick = signOutNow;
+  for (const r of el.querySelectorAll('.hrow')) r.onclick = () => reviewHist(O.hist[+r.dataset.h]);
+}
+function suggestNick() {
+  const base = String((O.user && (O.user.displayName || (O.user.email || '').split('@')[0])) || '')
+    .normalize('NFKD').replace(/[^A-Za-z0-9_]/g, '').slice(0, 14);
+  return base.length >= 3 ? base : '';
+}
+
 /* Soatni yangilash va vaqt tugashini tekshirish */
 setInterval(() => {
   if (G.phase !== 'online' || !inGame()) return;
@@ -578,9 +677,10 @@ setInterval(() => {
   }
 }, 100);
 
-FZ.on = { open, render, bar, canMove, move, busy };
+FZ.on = { open, render, bar, canMove, move, busy, openProfile, puzzleRated };
 const rNew = document.getElementById('rNew');
 if (rNew) { const old = rNew.onclick; rNew.onclick = () => (G.fromOnline ? (G.fromOnline = false, toLobby()) : old && old()); }
 if (location.hash === '#onlayn' || new URLSearchParams(location.search).get('o')) open();
+else if (location.hash === '#profil') openProfile();
 paintAccount();
 boot();
