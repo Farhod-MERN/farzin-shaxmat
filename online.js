@@ -533,6 +533,7 @@ function renderGame(el, ctl) {
   }
   h += `<div class="moves">${mh || '<div class="empty" style="grid-column:1/-1">Oqlar birinchi yuradi. Soat birinchi yurishdan keyin boshlanadi.</div>'}</div>`;
   el.innerHTML = h; el.scrollTop = el.scrollHeight;
+  const mvs = el.querySelector('.moves'); if (mvs) mvs.scrollLeft = mvs.scrollWidth;
   if ($('#dYes')) { $('#dYes').onclick = () => setDraw('accept'); $('#dNo').onclick = () => setDraw(null); }
 
   const I = {
