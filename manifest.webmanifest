@@ -1,0 +1,24 @@
+{
+  "name": "Ace Chess — onlayn shaxmat",
+  "short_name": "Ace Chess",
+  "description": "O‘zbek tilidagi shaxmat: murabbiy va Stockfish bilan o‘yin, yordamchi rejim, masalalar, darslar va onlayn o‘yin.",
+  "lang": "uz",
+  "id": "/",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#0c1421",
+  "theme_color": "#0c1421",
+  "categories": ["games", "education"],
+  "icons": [
+    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "icons/maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ],
+  "shortcuts": [
+    { "name": "Masalalar", "url": "/#masalalar", "icons": [{ "src": "icons/icon-192.png", "sizes": "192x192" }] },
+    { "name": "O‘rganish", "url": "/#organish", "icons": [{ "src": "icons/icon-192.png", "sizes": "192x192" }] },
+    { "name": "Onlayn o‘yin", "url": "/#onlayn", "icons": [{ "src": "icons/icon-192.png", "sizes": "192x192" }] }
+  ]
+}

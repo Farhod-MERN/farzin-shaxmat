@@ -1,4 +1,4 @@
-// Farzin — onlayn o'yin moduli (Firebase: Auth + Realtime Database + Firestore)
+// Ace Chess — onlayn o'yin moduli (Firebase: Auth + Realtime Database + Firestore)
 import { firebaseConfig } from './firebase-config.js';
 
 const V = '13.5.0';
@@ -33,9 +33,10 @@ async function boot() {
     O.db = sdk.db.getDatabase(app);
     O.fs = sdk.fs.getFirestore(app);
     sdk.db.onValue(sdk.db.ref(O.db, '.info/serverTimeOffset'), s => { O.offset = s.val() || 0; });
+    sdk.db.onValue(sdk.db.ref(O.db, '.info/connected'), s => { O.conn = !!s.val(); if (O.conn) { setStatus(); rePresence(); } });
     sdk.auth.onAuthStateChanged(O.auth, async u => {
-      O.user = u; O.prof = null; O.hist = [];
-      if (u) { await loadProfile(); }
+      O.user = u; O.prof = null; O.hist = []; O.friends = []; stopInbox(); stopFriendWatch();
+      if (u) { await loadProfile(); if (O.prof) { setStatus(); watchInbox(); loadFriends(); } }
       O.ready = true; paintAll(); joinFromUrl();
       if (u && O.prof) resume();
       if (u && !O.prof && G.phase !== 'online') openProfile();
@@ -105,7 +106,7 @@ async function saveNick(nick) {
       tx.set(nr, { uid: O.user.uid });
       tx.set(fs.doc(O.fs, 'users', O.user.uid), { nick, rating: 1200, w: 0, l: 0, d: 0, created: fs.serverTimestamp() });
     });
-    O.nickErr = ''; await loadProfile(); paintAll(); joinFromUrl();
+    O.nickErr = ''; await loadProfile(); setStatus(); watchInbox(); loadFriends(); paintAll(); joinFromUrl();
     FZ.say(`Tayyor, ${nick}! Endi raqib qidirishingiz mumkin.`, 'good');
     if (G.phase === 'profile') renderProfile();
   } catch (e) {
@@ -200,6 +201,7 @@ async function cancelWaiting() {
   const { db } = O.sdk || {}; if (!db) return;
   clearInterval(O.refreshT);
   const s = O.seek, i = O.invite; O.seek = null; O.invite = null;
+  if (i && i.to) db.remove(db.ref(O.db, `inbox/${i.to.uid}/${i.gid}`)).catch(() => {});
   const gid = (s && s.gid) || (i && i.gid);
   if (s && s.gid) await txn('lobby/' + s.key, cur => (cur && cur.gid === s.gid ? null : undefined)).catch(() => {});
   if (gid && O.g && O.g.status === 'waiting') {
@@ -261,6 +263,7 @@ function listen(gid) {
   const { db } = O.sdk;
   stopListen();
   O.gid = gid; O.g = null; O.moveStr = null; O.R = null; O.flipSet = null; O.delta = null;
+  O.chatN = null; O.bub = {}; O.presSet = null; O.rmWait = null; O.discShown = 0;
   O.off = db.onValue(db.ref(O.db, 'games/' + gid), snap => onGame(gid, snap.val()));
 }
 function onGame(gid, g) {
@@ -281,6 +284,13 @@ function onGame(gid, g) {
     if (g.status === 'active') { FZ.snd(false); FZ.say(`O‘yin boshlandi! Siz ${O.color === 'w' ? 'oqlar' : 'qoralar'} bilan o‘ynaysiz.`, 'good'); }
   }
   remember(g.status === 'active' ? gid : null);
+  if (g.status === 'active' && O.color && O.presSet !== gid) setPresence(gid);
+  readChat(g);
+  if (O.rmWait && g.rematch && g.rematch.st === 'no' && O.rmWait.old === gid) {
+    const w = O.rmWait; O.rmWait = null; if (O.rmOff) O.rmOff();
+    O.sdk.db.remove(O.sdk.db.ref(O.db, 'games/' + w.gid)).catch(() => {});
+    FZ.say('Raqib qayta o‘ynashni rad etdi.', 'bad');
+  }
   sync(g);
   if (g.status === 'over') onOver(gid, g);
   if (G.phase === 'online') FZ.render();
@@ -399,7 +409,7 @@ async function setDraw(v) {
 
 async function onOver(gid, g) {
   if (O.shown[gid]) return; O.shown[gid] = 1;
-  stopListen();
+  clearPresence(gid);
   const res = g.result || { win: null, why: '' };
   const me = O.color;
   let d = 0;
@@ -411,6 +421,7 @@ async function onOver(gid, g) {
   const title = res.abort ? 'Bekor qilindi' : res.win === me ? 'G‘alaba!' : res.win ? 'Mag‘lubiyat' : 'Durang';
   FZ.say(res.abort ? 'O‘yin bekor qilindi.' : res.win === me ? 'Tabriklayman, siz yutdingiz!' : res.win ? 'Bu safar yutqazdingiz. Tahlil qilib ko‘ramizmi?' : 'Durang!', res.win === me ? 'good' : res.win ? 'bad' : '');
   const btns = [['Yangi o‘yin', toLobby, res.abort ? 1 : 0]];
+  if (!res.abort) btns.unshift(['Qayta o‘ynash', rematch, 0]);
   if (!res.abort && G.moves.length) btns.unshift(['O‘yin tahlili', review, 1]);
   FZ.modal(title, `${res.why}.${rt}`, btns);
 }
@@ -444,8 +455,87 @@ function reviewHist(h) {
   G.fromOnline = true; FZ.startReview();
 }
 function toLobby() {
+  if (O.rmWait) cancelRematch();
   stopListen(); O.gid = null; O.g = null; O.R = null; O.moveStr = null;
   open();
+}
+
+/* ---------- Raqib uzilib qolishi (presence) ---------- */
+function setPresence(gid) {
+  const { db } = O.sdk; O.presSet = gid;
+  const r = db.ref(O.db, `games/${gid}/pres/${O.color}`);
+  db.set(r, { on: true, at: db.serverTimestamp() }).catch(() => {});
+  db.onDisconnect(r).set({ on: false, at: db.serverTimestamp() }).catch(() => {});
+}
+function clearPresence(gid) {
+  if (!O.color) return;
+  const { db } = O.sdk;
+  db.onDisconnect(db.ref(O.db, `games/${gid}/pres/${O.color}`)).cancel().catch(() => {});
+}
+function rePresence() { if (O.g && O.g.status === 'active' && O.color && O.gid) setPresence(O.gid); }
+const DISC = 60; // soniya
+function oppGone() {
+  const g = O.g; if (!g || g.status !== 'active' || !O.color) return null;
+  const p = g.pres && g.pres[opp(O.color)];
+  if (!p || p.on !== false) return null;
+  return Math.max(0, DISC - Math.floor((srvNow() - (p.at || srvNow())) / 1000));
+}
+
+/* ---------- Tayyor xabarlar ---------- */
+const PHRASES = ['Salom!', 'Omad!', 'Yaxshi yurish!', 'Rahmat!', 'Ups!', 'Kechirasiz', 'Yaxshi o‘yin!', 'Yana o‘ynaymizmi?'];
+function readChat(g) {
+  const list = g.chat ? Object.entries(g.chat).sort((a, b) => (a[1].t || 0) - (b[1].t || 0)).map(x => x[1]) : [];
+  if (O.chatN == null) { O.chatN = list.length; O.chat = list; return; }
+  for (const m of list.slice(O.chatN)) {
+    if (PHRASES[m.k] == null) continue;
+    O.bub[m.c] = { k: m.k, at: Date.now() };
+    if (m.c !== O.color) FZ.snd(false);
+  }
+  O.chatN = list.length; O.chat = list;
+}
+async function sendChat(k) {
+  if (!O.gid || !O.color || Date.now() - (O.lastChat || 0) < 1500) return;
+  O.lastChat = Date.now();
+  const { db } = O.sdk; const r = db.push(db.ref(O.db, `games/${O.gid}/chat`));
+  try { await db.set(r, { c: O.color, k, t: db.serverTimestamp() }); } catch (e) { console.error(e); }
+}
+
+/* ---------- Qayta o'ynash ---------- */
+async function rematch() {
+  const g = O.g; if (!g || g.status !== 'over' || !O.color) return;
+  if (g.rematch && g.rematch.by !== O.color && g.rematch.st === 'offer') { acceptRematch(); return; }
+  const { db } = O.sdk; const old = O.gid;
+  try {
+    const gref = db.push(db.ref(O.db, 'games'));
+    const color = opp(O.color);
+    const ng = { status: 'waiting', mode: 'rematch', tc: g.tc, moves: '', created: db.serverTimestamp() };
+    ng[color] = meP();
+    await db.set(gref, ng);
+    db.onDisconnect(gref).remove();
+    await db.set(db.ref(O.db, `games/${old}/rematch`), { by: O.color, gid: gref.key, st: 'offer' });
+    O.rmWait = { gid: gref.key, old };
+    const off = db.onValue(db.ref(O.db, 'games/' + gref.key), snap => {
+      const v = snap.val(); if (!O.rmWait || O.rmWait.gid !== gref.key) { off(); return; }
+      if (v && v.status === 'active') { off(); db.onDisconnect(gref).cancel().catch(() => {}); O.rmWait = null; listen(gref.key); }
+    });
+    O.rmOff = off;
+    FZ.say('Qayta o‘ynash taklifi yuborildi. Raqib javobini kutyapmiz…'); FZ.render();
+  } catch (e) { console.error(e); FZ.say('Taklif yuborib bo‘lmadi: ' + (e.code || e.message), 'bad'); }
+}
+async function cancelRematch() {
+  const w = O.rmWait; if (!w) return; O.rmWait = null; if (O.rmOff) O.rmOff();
+  const { db } = O.sdk;
+  await db.remove(db.ref(O.db, 'games/' + w.gid)).catch(() => {});
+  await db.set(db.ref(O.db, `games/${w.old}/rematch`), null).catch(() => {});
+}
+async function acceptRematch() {
+  const rm = O.g && O.g.rematch; if (!rm) return;
+  const ok = await join(rm.gid);
+  if (!ok) FZ.say('Taklif eskirgan.', 'bad');
+}
+async function declineRematch() {
+  const { db } = O.sdk;
+  await db.set(db.ref(O.db, `games/${O.gid}/rematch/st`), 'no').catch(() => {});
 }
 
 /* ---------- Ko'rinish ---------- */
@@ -460,7 +550,7 @@ function open() {
   FZ.setPhase('online'); FZ.render();
   if (!inGame()) FZ.say(O.user && O.prof ? 'Vaqt nazoratini tanlang va raqib qidiring yoki do‘stingizni taklif qiling.' : 'Onlayn o‘ynash uchun Google hisobingiz bilan kiring.');
 }
-function paintAll() { paintAccount(); if (G.phase === 'online') FZ.render(); if (G.phase === 'profile') renderProfile(); }
+function paintAll() { paintAccount(); if (G.phase === 'online') FZ.render(); if (G.phase === 'profile') renderProfile(); if (G.phase === 'leader') renderLeader(); }
 
 function paintAccount() {
   const el = $('#acct'); if (!el) return;
@@ -468,7 +558,7 @@ function paintAccount() {
   if (!O.ready) { el.innerHTML = '<small>Ulanmoqda…</small>'; return; }
   if (!O.user) { el.innerHTML = '<button id="aIn">Google orqali kirish</button>'; $('#aIn').onclick = signIn; return; }
   el.innerHTML = `${O.prof ? `<b>${esc(O.prof.nick)}</b><small>Reyting: ${O.prof.rating}</small>` : '<small>Nik tanlanmagan</small>'}<button id="aProf">Profil</button> · <button id="aOut">Chiqish</button>`;
-  $('#aOut').onclick = signOutNow; $('#aProf').onclick = openProfile;
+  $('#aOut').onclick = signOutNow; $('#aProf').onclick = () => openProfile();
 }
 
 function bar(col) {
@@ -477,7 +567,9 @@ function bar(col) {
     const p = g[col] || {}; const mine = col === O.color;
     const name = `<b>${esc(p.nick || '…')}</b><span>(${p.rating ?? ''})${mine ? ' · siz' : ''}</span>`;
     const r = remain(col), n = nMoves(g), on = g.status === 'active' && (n % 2 ? 'b' : 'w') === col;
-    return { name, clk: `<div class="clk${on ? ' on' : ''}${r < 20000 ? ' low' : ''}" id="clk-${col}">${fmt(r)}</div>` };
+    const bb = O.bub && O.bub[col] && Date.now() - O.bub[col].at < 5000 ? `<span class="chatb">${esc(PHRASES[O.bub[col].k])}</span>` : '';
+    const gone = col !== O.color && oppGone() != null ? '<span class="offl">uzildi</span>' : '';
+    return { name: name + gone + bb, clk: `<div class="clk${on ? ' on' : ''}${r < 20000 ? ' low' : ''}" id="clk-${col}">${fmt(r)}</div>` };
   }
   const mine = col === 'w';
   return { name: mine ? `<b>${esc(O.prof ? O.prof.nick : 'Siz')}</b>${O.prof ? `<span>(${O.prof.rating})</span>` : ''}` : '<b>Raqib</b>', clk: '' };
@@ -504,7 +596,7 @@ function render() {
   }
   if (!O.prof) {
     el.innerHTML = `<div class="card2"><h3>Nik tanlang</h3><p>Boshqa o‘yinchilar sizni shu nom bilan ko‘radi. 3–16 belgi: lotin harflari, raqamlar yoki _.</p>
-      <input class="inp" id="oNick" maxlength="16" autocomplete="off" placeholder="masalan: Farzin_77">
+      <input class="inp" id="oNick" maxlength="16" autocomplete="off" placeholder="masalan: Ace_77">
       ${O.nickErr ? `<div class="err">${esc(O.nickErr)}</div>` : ''}${O.authErr ? `<div class="err">${esc(O.authErr)}</div>` : ''}
       <button class="bigbtn" id="oSave">Saqlash</button></div>`;
     const inp = $('#oNick');
@@ -518,19 +610,22 @@ function render() {
 
 function renderLobby(el) {
   const p = O.prof;
-  let h = `<div class="card2 prof"><div><b>${esc(p.nick)}</b><br><small>${p.w || 0} g‘alaba · ${p.d || 0} durang · ${p.l || 0} mag‘lubiyat</small></div>
+  let h = (navigator.onLine === false ? '<div class="offer">Internet yo‘q. Onlayn o‘yin uchun internetga ulaning. Murabbiy bilan o‘yin, masalalar va darslar internetsiz ham ishlaydi.</div>' : '') + `<div class="card2 prof"><div><b>${esc(p.nick)}</b><br><small>${p.w || 0} g‘alaba · ${p.d || 0} durang · ${p.l || 0} mag‘lubiyat</small></div>
     <div><div class="r">${p.rating}</div><small>reyting</small></div></div>`;
   if (O.seek) {
     h += `<div class="card2"><h3><span class="spin"></span>Raqib qidirilmoqda…</h3><p>Vaqt nazorati: ${TCO[O.tcI][1]} (${TCO[O.tcI][0]}). Shu vaqtni tanlagan o‘yinchi topilishi bilan o‘yin boshlanadi.</p>
       <button class="bigbtn sec" id="oCancel">Bekor qilish</button></div>`;
   } else if (O.invite) {
-    h += `<div class="card2"><h3>Do‘stingizni taklif qiling</h3><p>Shu havolani do‘stingizga yuboring (${TCO[O.tcI][1]}). U havolani ochib, Google bilan kirsa, o‘yin boshlanadi.</p>
+    if (O.invite.to) h += `<div class="card2"><h3><span class="spin"></span>${esc(O.invite.to.nick)} kutilmoqda…</h3><p>Taklif yuborildi (${TCO[O.tcI][1]}). Do‘stingiz qabul qilishi bilan o‘yin boshlanadi.</p><button class="bigbtn sec" id="oCancel">Bekor qilish</button></div>`;
+    else h += `<div class="card2"><h3>Do‘stingizni taklif qiling</h3><p>Shu havolani do‘stingizga yuboring (${TCO[O.tcI][1]}). U havolani ochib, Google bilan kirsa, o‘yin boshlanadi.</p>
       <div class="link"><input class="inp" id="oUrl" readonly value="${esc(O.invite.url)}"><button id="oCopy">Nusxa</button></div>
       <p><span class="spin"></span>Do‘stingiz kutilmoqda…</p><button class="bigbtn sec" id="oCancel">Bekor qilish</button></div>`;
   } else {
     h += `<div class="row"><span>Vaqt nazorati</span></div><div class="tcs" id="oTcs">${TCO.map(([n, l], i) => `<button data-t="${i}" class="${i === O.tcI ? 'on' : ''}">${l}<span>${n}</span></button>`).join('')}</div>
       <button class="bigbtn" id="oSeek">Raqib qidirish</button><button class="bigbtn sec" id="oInv">Do‘stni taklif qilish</button>`;
   }
+  const onF = (O.friends || []).filter(f => f.on);
+  if (!O.seek && !O.invite) h += `<div class="row" style="margin-top:14px"><span>Do‘stlar</span></div>${O.friends && O.friends.length ? (onF.length ? friendRows(onF, 1) : '<p class="pnote">Hozir onlayn do‘stlar yo‘q.</p>') : '<p class="pnote">Do‘stlarni Profil sahifasida nik orqali qo‘shasiz.</p>'}`;
   h += `<div class="row" style="margin-top:14px"><span>Oxirgi o‘yinlar</span></div>`;
   h += O.hist.length ? O.hist.map((x, i) => {
     const c = x.res === 'w' ? ['#4fae6f', '✓'] : x.res === 'l' ? ['#de3f2c', '✗'] : ['#7a7168', '='];
@@ -548,6 +643,7 @@ function renderLobby(el) {
   if (b('#oSeek')) b('#oSeek').onclick = seek;
   if (b('#oInv')) b('#oInv').onclick = invite;
   for (const r of el.querySelectorAll('.hrow')) r.onclick = () => reviewHist(O.hist[+r.dataset.h]);
+  bindFriendRows(el);
 }
 
 function renderGame(el, ctl) {
@@ -558,6 +654,11 @@ function renderGame(el, ctl) {
   } else if (active && g.draw === O.color) {
     h += '<p class="pnote">Durang taklifi yuborildi. Raqib javobini kutyapmiz…</p>';
   }
+  const gone = oppGone();
+  if (gone != null) h += `<div class="offer">Raqib ulanishni yo‘qotdi.${gone > 0 ? ` Agar u <b>${gone}</b> soniyada qaytmasa, g‘alabani olishingiz mumkin.` : ' Endi o‘yinni yakunlashingiz mumkin.'}${gone === 0 ? '<div><button class="ok" id="gWin">G‘alabani olish</button><button id="gDraw">Durang</button></div>' : ''}</div>`;
+  if (g.status === 'over' && g.rematch && g.rematch.st === 'offer' && g.rematch.by !== O.color && !O.rmWait)
+    h += `<div class="offer">Raqib qayta o‘ynashni taklif qilmoqda (ranglar almashadi).<div><button class="ok" id="rmYes">Qabul qilish</button><button id="rmNo">Rad etish</button></div></div>`;
+  if (O.rmWait) h += '<div class="offer"><span class="spin"></span>Qayta o‘ynash taklifi yuborildi. Raqib javobini kutyapmiz…<div><button id="rmCancel">Bekor qilish</button></div></div>';
   if (g.status === 'over' && g.result) h += `<div class="card2"><h3>${g.result.abort ? 'Bekor qilindi' : g.result.win === O.color ? 'G‘alaba!' : g.result.win ? 'Mag‘lubiyat' : 'Durang'}</h3><p>${esc(g.result.why)}${O.delta != null && !g.result.abort ? ` · reyting ${O.delta > 0 ? '+' : ''}${O.delta}` : ''}</p></div>`;
   let mh = ''; const s = G.sans;
   for (let j = 0; j < s.length; j += 2) {
@@ -565,9 +666,14 @@ function renderGame(el, ctl) {
     mh += `<div class="n${o}">${j / 2 + 1}.</div><div class="${o}${j === s.length - 1 ? ' cur' : ''}">${FZ.fig(s[j])}</div><div class="${o}${j + 1 === s.length - 1 ? ' cur' : ''}">${s[j + 1] ? FZ.fig(s[j + 1]) : ''}</div>`;
   }
   h += `<div class="moves">${mh || '<div class="empty" style="grid-column:1/-1">Oqlar birinchi yuradi. Soat birinchi yurishdan keyin boshlanadi.</div>'}</div>`;
+  if (O.color) h += `<div class="chips" id="chips">${PHRASES.map((p, i) => `<button data-k="${i}">${esc(p)}</button>`).join('')}</div>`;
   el.innerHTML = h; el.scrollTop = el.scrollHeight;
   const mvs = el.querySelector('.moves'); if (mvs) mvs.scrollLeft = mvs.scrollWidth;
   if ($('#dYes')) { $('#dYes').onclick = () => setDraw('accept'); $('#dNo').onclick = () => setDraw(null); }
+  if ($('#gWin')) { $('#gWin').onclick = () => endBy({ win: O.color, why: 'Raqib o‘yinni tark etdi' }); $('#gDraw').onclick = () => endBy({ win: null, why: 'Raqib uzilib qoldi — durang' }); }
+  if ($('#rmYes')) { $('#rmYes').onclick = acceptRematch; $('#rmNo').onclick = declineRematch; }
+  if ($('#rmCancel')) $('#rmCancel').onclick = async () => { await cancelRematch(); FZ.render(); };
+  if ($('#chips')) $('#chips').onclick = e => { const b = e.target.closest('button'); if (b) sendChat(+b.dataset.k); };
 
   const I = {
     draw: '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M4 7h16v2H4zm0 8h16v2H4z"/></svg>',
@@ -588,34 +694,191 @@ function renderGame(el, ctl) {
       : FZ.modal('Taslim bo‘lasizmi?', 'O‘yin mag‘lubiyat bilan tugaydi.', [['Yo‘q', null], ['Ha, taslim', () => endBy({ win: opp(O.color), why: `${O.prof.nick} taslim bo‘ldi` }), 1]]);
   } else {
     ctl.innerHTML = `<button id="cAn" ${g.result && g.result.abort || !G.moves.length ? 'disabled' : ''}>${I.an}Tahlil</button>
-      <button id="cFlip">${I.flip}Aylantirish</button><button disabled style="visibility:hidden"></button><button disabled style="visibility:hidden"></button>
+      <button id="cRm" ${g.result && g.result.abort || O.rmWait ? 'disabled' : ''}>${I.flip}Qayta o‘ynash</button><button id="cFlip">${I.flip}Aylantirish</button><button disabled style="visibility:hidden"></button>
       <button class="new" id="cNew">Yangi o‘yin</button>`;
-    $('#cAn').onclick = review;
+    $('#cAn').onclick = review; $('#cRm').onclick = rematch;
     $('#cNew').onclick = toLobby;
   }
   $('#cFlip').onclick = () => { G.flip = !G.flip; FZ.render(); };
 }
 
-/* ---------- Profil sahifasi ---------- */
-function openProfile() {
+/* ---------- Holat (onlayn/oflayn) va takliflar qutisi ---------- */
+function setStatus() {
+  if (!O.user || !O.prof || !O.sdk) return;
+  const { db } = O.sdk; const r = db.ref(O.db, 'status/' + O.user.uid);
+  db.set(r, { on: true, at: db.serverTimestamp(), nick: O.prof.nick }).catch(() => {});
+  db.onDisconnect(r).set({ on: false, at: db.serverTimestamp(), nick: O.prof.nick }).catch(() => {});
+}
+function stopInbox() { if (O.inboxOff) { O.inboxOff(); O.inboxOff = null; } }
+function watchInbox() {
+  const { db } = O.sdk; stopInbox(); O.seenInv = O.seenInv || {};
+  O.inboxOff = db.onValue(db.ref(O.db, 'inbox/' + O.user.uid), snap => {
+    const v = snap.val() || {};
+    for (const [gid, inv] of Object.entries(v)) {
+      if (O.seenInv[gid]) continue; O.seenInv[gid] = 1;
+      const fresh = srvNow() - (inv.ts || 0) < 3 * 60000;
+      if (!fresh || busy()) { db.remove(db.ref(O.db, `inbox/${O.user.uid}/${gid}`)).catch(() => {}); continue; }
+      FZ.snd(false);
+      FZ.modal('O‘yinga taklif', `${inv.nick} (${inv.rating}) sizni ${inv.tc} o‘yiniga chaqirmoqda.`, [
+        ['Rad etish', () => db.remove(db.ref(O.db, `inbox/${O.user.uid}/${gid}`)).catch(() => {})],
+        ['Qabul qilish', async () => {
+          await db.remove(db.ref(O.db, `inbox/${O.user.uid}/${gid}`)).catch(() => {});
+          open(); const ok = await join(gid); if (!ok) FZ.say('Bu taklif eskirgan yoki bekor qilingan.', 'bad');
+        }, 1]]);
+      break;
+    }
+  });
+}
+
+/* ---------- Do'stlar ---------- */
+function stopFriendWatch() { for (const f of O.fwOff || []) f(); O.fwOff = []; }
+async function loadFriends() {
+  const { fs, db } = O.sdk; stopFriendWatch();
+  try {
+    const r = await fs.getDocs(fs.query(fs.collection(O.fs, 'users', O.user.uid, 'friends'), fs.orderBy('at', 'desc'), fs.limit(50)));
+    const list = r.docs.map(d => ({ uid: d.id, ...d.data() }));
+    await Promise.all(list.map(async f => { try { const u = await fs.getDoc(fs.doc(O.fs, 'users', f.uid)); if (u.exists()) { const p = u.data(); f.nick = p.nick; f.rating = p.rating; } } catch (e) {} }));
+    O.friends = list;
+    for (const f of list) O.fwOff.push(db.onValue(db.ref(O.db, 'status/' + f.uid), sn => { const v = sn.val(); f.on = !!(v && v.on); paintAll(); }));
+    paintAll();
+  } catch (e) { console.error(e); }
+}
+async function addFriend(nick) {
+  const { fs } = O.sdk; nick = (nick || '').trim();
+  if (!nick) return;
+  try {
+    const n = await fs.getDoc(fs.doc(O.fs, 'nicks', nick.toLowerCase()));
+    if (!n.exists()) { O.fErr = 'Bunday nikli o‘yinchi topilmadi.'; paintAll(); return; }
+    const uid = n.data().uid;
+    if (uid === O.user.uid) { O.fErr = 'O‘zingizni do‘st qilib qo‘sha olmaysiz.'; paintAll(); return; }
+    await fs.setDoc(fs.doc(O.fs, 'users', O.user.uid, 'friends', uid), { at: fs.serverTimestamp() });
+    O.fErr = ''; FZ.say(`${nick} do‘stlar ro‘yxatiga qo‘shildi.`, 'good'); await loadFriends();
+  } catch (e) { O.fErr = 'Qo‘shib bo‘lmadi: ' + (e.code || e.message); paintAll(); }
+}
+async function removeFriend(uid) {
+  const { fs } = O.sdk;
+  try { await fs.deleteDoc(fs.doc(O.fs, 'users', O.user.uid, 'friends', uid)); await loadFriends(); } catch (e) { console.error(e); }
+}
+async function challenge(f) {
+  if (busy() || O.seek || O.invite) { FZ.say('Avval joriy o‘yin yoki taklifni yakunlang.', 'bad'); return; }
+  const { db } = O.sdk;
+  try {
+    const gid = await newGame('invite');
+    await db.set(db.ref(O.db, `inbox/${f.uid}/${gid}`), { from: O.user.uid, nick: O.prof.nick, rating: O.prof.rating, tc: TCO[O.tcI][1], ts: db.serverTimestamp() });
+    O.invite = { gid, url: `${location.origin}${location.pathname}?o=${gid}`, to: f };
+    open(); listen(gid); paintAll();
+    FZ.say(`${f.nick} o‘yinga chaqirildi. Javobini kutyapmiz…`);
+  } catch (e) { console.error(e); FZ.say('Chaqirib bo‘lmadi: ' + (e.code || e.message), 'bad'); }
+}
+const friendRows = (list, small) => list.map(f => `<div class="frow"><i class="dot2${f.on ? ' on' : ''}" title="${f.on ? 'onlayn' : 'oflayn'}"></i>
+  <button class="fname" data-u="${esc(f.uid)}">${esc(f.nick || '…')} <small>(${f.rating ?? '—'})</small></button>
+  <button class="fbtn" data-c="${esc(f.uid)}">Chaqirish</button>${small ? '' : `<button class="fbtn sec" data-r="${esc(f.uid)}" aria-label="O‘chirish">✕</button>`}</div>`).join('');
+function bindFriendRows(el) {
+  for (const b of el.querySelectorAll('[data-c]')) b.onclick = () => challenge(O.friends.find(f => f.uid === b.dataset.c));
+  for (const b of el.querySelectorAll('[data-r]')) b.onclick = () => removeFriend(b.dataset.r);
+  for (const b of el.querySelectorAll('.fname')) b.onclick = () => openProfile(b.dataset.u);
+}
+
+/* ---------- Reyting jadvali ---------- */
+const BOARDS = [['rating', 'Onlayn reyting'], ['pr', 'Masalalar'], ['rush', 'Masala poygasi']];
+function openLeader(tab) {
   if (busy()) { FZ.say('Avval joriy onlayn o‘yinni yakunlang.', 'bad'); return; }
-  O.editNick = false; O.nickErr = '';
+  O.lb = { tab: tab || (O.lb && O.lb.tab) || 'rating', rows: null };
+  FZ.setPhase('leader'); renderLeader(); loadLeader();
+}
+async function loadLeader() {
+  if (!O.sdk || !O.user) { renderLeader(); return; }
+  const { fs } = O.sdk; const t = O.lb.tab;
+  try {
+    const r = await fs.getDocs(fs.query(fs.collection(O.fs, 'users'), fs.orderBy(t, 'desc'), fs.limit(50)));
+    if (O.lb.tab !== t) return;
+    O.lb.rows = r.docs.map(d => ({ uid: d.id, ...d.data() }));
+  } catch (e) { console.error(e); O.lb.rows = []; O.lb.err = e.code || e.message; }
+  renderLeader();
+}
+function renderLeader() {
+  const el = $('#leaderPage'); if (!el || G.phase !== 'leader') return;
+  const tabs = `<div class="gseg lbt">${BOARDS.map(([k, l]) => `<button data-t="${k}" class="${O.lb.tab === k ? 'on' : ''}">${l}</button>`).join('')}</div>`;
+  let body;
+  if (O.err) body = '<p class="pnote">Reyting jadvali uchun internet va Firebase ulanishi kerak.</p>';
+  else if (!O.ready) body = '<p class="pnote"><span class="spin"></span>Ulanmoqda…</p>';
+  else if (!O.user) body = `<div class="card2"><h3>Reyting jadvali</h3><p>Jadvalni ko‘rish uchun Google hisobingiz bilan kiring.</p><button class="gbtn" id="lIn">${GSVG}Google orqali kirish</button></div>`;
+  else if (!O.lb.rows) body = '<p class="pnote"><span class="spin"></span>Yuklanmoqda…</p>';
+  else if (!O.lb.rows.length) body = '<p class="pnote">Hali hech kim yo‘q. Birinchi bo‘ling!</p>';
+  else {
+    const t = O.lb.tab;
+    body = '<div class="psec lb">' + O.lb.rows.map((r, i) => `<button class="lrow${r.uid === O.user.uid ? ' me' : ''}" data-u="${esc(r.uid)}">
+      <span class="rkn${i < 3 ? ' m' + i : ''}">${i + 1}</span><span class="nm">${esc(r.nick)}${t === 'rating' ? `<small>${(r.w || 0) + (r.d || 0) + (r.l || 0)} o‘yin</small>` : ''}</span><b>${r[t]}</b></button>`).join('') + '</div>';
+  }
+  el.innerHTML = `<div class="phead"><div class="pav">★</div><div><h1>Reyting jadvali</h1><small>Eng kuchli 50 ta o‘yinchi</small></div></div>${tabs}${body}`;
+  for (const b of el.querySelectorAll('.lbt button')) b.onclick = () => { O.lb = { tab: b.dataset.t, rows: null }; renderLeader(); loadLeader(); };
+  for (const b of el.querySelectorAll('.lrow')) b.onclick = () => openProfile(b.dataset.u);
+  if ($('#lIn')) $('#lIn').onclick = signIn;
+}
+
+/* ---------- Profil sahifasi (o'ziniki va boshqalarniki) ---------- */
+function openProfile(uid) {
+  if (busy()) { FZ.say('Avval joriy onlayn o‘yinni yakunlang.', 'bad'); return; }
+  O.editNick = false; O.nickErr = ''; O.fErr = '';
+  O.pv = uid && (!O.user || uid !== O.user.uid) ? { uid, prof: null, hist: null } : null;
   FZ.setPhase('profile'); renderProfile();
-  if (O.user && O.prof) loadHistory();
+  if (O.pv) loadOther(uid); else if (O.user && O.prof) { loadHistory(); loadFriends(); }
+}
+async function loadOther(uid) {
+  const { fs } = O.sdk;
+  try {
+    const d = await fs.getDoc(fs.doc(O.fs, 'users', uid));
+    const h = await fs.getDocs(fs.query(fs.collection(O.fs, 'users', uid, 'games'), fs.orderBy('at', 'desc'), fs.limit(10)));
+    if (!O.pv || O.pv.uid !== uid) return;
+    O.pv.prof = d.exists() ? d.data() : {}; O.pv.hist = h.docs.map(x => ({ id: x.id, ...x.data() }));
+  } catch (e) { console.error(e); if (O.pv) { O.pv.prof = {}; O.pv.hist = []; } }
+  renderProfile();
 }
 const fdate = t => { if (!t) return ''; const d = t.toDate ? t.toDate() : new Date(t); return isNaN(d) ? '' : `${String(d.getDate()).padStart(2, '0')}.${String(d.getMonth() + 1).padStart(2, '0')}.${d.getFullYear()}`; };
+function histRows(list) {
+  return list.map((x, i) => {
+    const c = x.res === 'w' ? ['#4fae6f', '✓'] : x.res === 'l' ? ['#de3f2c', '✗'] : ['#6d7893', '='];
+    return `<button class="hrow" data-h="${i}" style="width:100%;text-align:left"><i style="background:${c[0]}">${c[1]}</i><span>${esc(x.opp)} (${x.oppR}) · ${x.color === 'w' ? 'oqlar' : 'qoralar'}<br><small>${esc(x.tc)} · ${esc(x.why)} · ${fdate(x.at)}</small></span><span style="color:${x.delta > 0 ? '#6cc58a' : x.delta < 0 ? '#ef7a62' : 'var(--mut)'}">${x.delta > 0 ? '+' : ''}${x.delta}</span></button>`;
+  }).join('');
+}
+function statsHtml(p, puzzleR) {
+  const w = p.w || 0, d = p.d || 0, l = p.l || 0, n = w + d + l, pct = x => (n ? (x / n) * 100 : 0);
+  return `<div class="pstats">
+      <div class="pstat"><span>Onlayn reyting</span><b>${p.rating ?? '—'}</b></div>
+      <div class="pstat"><span>Masala reytingi</span><b>${puzzleR ?? '—'}</b></div>
+      <div class="pstat"><span>Poyga rekordi</span><b>${p.rush ?? '—'}</b></div>
+      <div class="pstat"><span>Kunlik masala</span><b>${p.dstreak ? p.dstreak + ' kun' : '—'}</b></div>
+    </div>
+    <div class="psec"><h2>Natijalar · ${n} ta o‘yin</h2>
+      <div class="wdl"><i style="width:${pct(w)}%;background:#4fae6f"></i><i style="width:${pct(d)}%;background:#7f8aa3"></i><i style="width:${pct(l)}%;background:#de3f2c"></i></div>
+      <div class="wdlk"><span><b>${w}</b> g‘alaba</span><span><b>${d}</b> durang</span><span><b>${l}</b> mag‘lubiyat</span><span><b>${n ? Math.round(pct(w)) : 0}%</b> g‘alaba foizi</span></div></div>`;
+}
 function renderProfile() {
   const el = $('#profilePage'); if (!el || G.phase !== 'profile') return;
-  if (O.err) { el.innerHTML = `<div class="card2"><h3>Profil hozircha ishlamaydi</h3><p>${O.err === 'config' ? 'firebase-config.js sozlanmagan.' : 'Firebase’ga ulanib bo‘lmadi. Internetni tekshirib, sahifani yangilang.'}</p></div>`; return; }
+  if (O.err) { el.innerHTML = `<div class="card2"><h3>Profil hozircha ishlamaydi</h3><p>${O.err === 'config' ? 'firebase-config.js sozlanmagan.' : 'Internet yo‘q yoki Firebase’ga ulanib bo‘lmadi. Murabbiy bilan o‘yin, masalalar va darslar internetsiz ham ishlaydi.'}</p></div>`; return; }
   if (!O.ready) { el.innerHTML = '<p class="pnote"><span class="spin"></span>Ulanmoqda…</p>'; return; }
+  if (O.pv) {
+    const p = O.pv.prof;
+    if (!p) { el.innerHTML = '<p class="pnote"><span class="spin"></span>Yuklanmoqda…</p>'; return; }
+    const isF = (O.friends || []).some(f => f.uid === O.pv.uid);
+    el.innerHTML = `<div class="phead"><div class="pav">${esc((p.nick || '?')[0])}</div><div><h1>${esc(p.nick || 'Noma’lum')}</h1><small>A’zo bo‘lgan sana: ${fdate(p.created) || '—'}</small></div></div>
+      ${statsHtml(p, p.pr)}
+      <div class="psec"><h2>Oxirgi o‘yinlar</h2>${histRows(O.pv.hist || []) || '<p class="pnote">Hali onlayn o‘yin o‘ynamagan.</p>'}</div>
+      <div class="pact">${O.user && O.prof ? `<button class="bigbtn" id="pvCh">O‘yinga chaqirish</button>${isF ? '' : '<button class="bigbtn sec" id="pvAdd">Do‘st qo‘shish</button>'}` : ''}<button class="bigbtn sec" id="pvBack">Orqaga</button></div>`;
+    if ($('#pvCh')) $('#pvCh').onclick = () => challenge({ uid: O.pv.uid, nick: p.nick, rating: p.rating });
+    if ($('#pvAdd')) $('#pvAdd').onclick = () => addFriend(p.nick).then(renderProfile);
+    $('#pvBack').onclick = () => (O.lb ? openLeader() : openProfile());
+    for (const r of el.querySelectorAll('.hrow')) r.onclick = () => { const h = O.pv.hist[+r.dataset.h]; reviewHist({ ...h, color: h.color }); };
+    return;
+  }
   if (!O.user) {
-    el.innerHTML = `<div class="card2"><h3>Profilingiz</h3><p>Reyting, o‘yinlar tarixi va statistikangizni saqlash uchun Google hisobingiz bilan kiring. Parol kerak emas.</p>
+    el.innerHTML = `<div class="card2"><h3>Profilingiz</h3><p>Reyting, o‘yinlar tarixi, do‘stlar va statistikangizni saqlash uchun Google hisobingiz bilan kiring. Parol kerak emas.</p>
       <button class="gbtn" id="pIn">${GSVG}Google orqali kirish</button>${O.authErr ? `<div class="err">${esc(O.authErr)}</div>` : ''}</div>`;
     $('#pIn').onclick = signIn; return;
   }
   if (!O.prof) {
     el.innerHTML = `<div class="card2"><h3>Xush kelibsiz! Nik tanlang</h3><p>Siz ${esc(O.user.email || '')} hisobi bilan kirdingiz. Boshqa o‘yinchilar sizni nik orqali ko‘radi: 3–16 belgi, lotin harflari, raqamlar yoki _.</p>
-      <input class="inp" id="pNick" maxlength="16" autocomplete="off" placeholder="masalan: Farzin_77" value="${esc(suggestNick())}">
+      <input class="inp" id="pNick" maxlength="16" autocomplete="off" placeholder="masalan: Ace_77" value="${esc(suggestNick())}">
       ${O.nickErr ? `<div class="err">${esc(O.nickErr)}</div>` : ''}
       <button class="bigbtn" id="pSave">Saqlash</button></div>`;
     const inp = $('#pNick'); inp.focus();
@@ -623,38 +886,38 @@ function renderProfile() {
     inp.onkeydown = e => { if (e.key === 'Enter') saveNick(inp.value); };
     return;
   }
-  const p = O.prof, w = p.w || 0, d = p.d || 0, l = p.l || 0, n = w + d + l;
-  const pct = x => (n ? (x / n) * 100 : 0);
+  const p = O.prof;
   const head = O.editNick
     ? `<div style="flex:1"><input class="inp" id="pNick" maxlength="16" value="${esc(p.nick)}" autocomplete="off">${O.nickErr ? `<div class="err">${esc(O.nickErr)}</div>` : ''}
         <div class="pact"><button class="bigbtn" id="pNickOk">Saqlash</button><button class="bigbtn sec" id="pNickNo">Bekor qilish</button></div></div>`
     : `<div><h1>${esc(p.nick)}<button class="pedit" id="pEdit">Nikni o‘zgartirish</button></h1>
         <small>${esc(O.user.email || '')} · faqat siz ko‘rasiz</small><small>A’zo bo‘lgan sana: ${fdate(p.created) || '—'}</small></div>`;
-  const games = O.hist.map((x, i) => {
-    const c = x.res === 'w' ? ['#4fae6f', '✓'] : x.res === 'l' ? ['#de3f2c', '✗'] : ['#7a7168', '='];
-    return `<button class="hrow" data-h="${i}" style="width:100%;text-align:left"><i style="background:${c[0]}">${c[1]}</i><span>${esc(x.opp)} (${x.oppR}) · ${x.color === 'w' ? 'oqlar' : 'qoralar'}<br><small>${esc(x.tc)} · ${esc(x.why)} · ${fdate(x.at)}</small></span><span style="color:${x.delta > 0 ? '#6cc58a' : x.delta < 0 ? '#ef7a62' : 'var(--mut)'}">${x.delta > 0 ? '+' : ''}${x.delta}</span></button>`;
-  }).join('');
+  const games = histRows(O.hist);
   el.innerHTML = `<div class="phead"><div class="pav">${esc((p.nick || '?')[0])}</div>${head}</div>
-    <div class="pstats">
-      <div class="pstat"><span>Onlayn reyting</span><b>${p.rating}</b></div>
-      <div class="pstat"><span>Masala reytingi</span><b>${typeof p.pr === 'number' ? p.pr : FZ.P.rating}</b></div>
-      <div class="pstat"><span>O‘yinlar</span><b>${n}</b></div>
-      <div class="pstat"><span>G‘alaba foizi</span><b>${n ? Math.round(pct(w)) + '%' : '—'}</b></div>
-    </div>
-    <div class="psec"><h2>Natijalar</h2>
-      <div class="wdl"><i style="width:${pct(w)}%;background:#4fae6f"></i><i style="width:${pct(d)}%;background:#8a8075"></i><i style="width:${pct(l)}%;background:#de3f2c"></i></div>
-      <div class="wdlk"><span><b>${w}</b> g‘alaba</span><span><b>${d}</b> durang</span><span><b>${l}</b> mag‘lubiyat</span></div></div>
+    ${statsHtml(p, typeof p.pr === 'number' ? p.pr : FZ.P.rating)}
+    <div class="psec"><h2>Do‘stlar</h2>
+      <div class="link"><input class="inp" id="fNick" maxlength="16" placeholder="Do‘stingizning niki" autocomplete="off"><button id="fAdd">Qo‘shish</button></div>
+      ${O.fErr ? `<div class="err">${esc(O.fErr)}</div>` : ''}
+      ${O.friends && O.friends.length ? friendRows(O.friends) : '<p class="pnote">Hali do‘st qo‘shilmagan. Do‘stingizning nikini yozib, «Qo‘shish»ni bosing.</p>'}</div>
     <div class="psec"><h2>Oxirgi onlayn o‘yinlar</h2>${games || '<p class="pnote">Hali onlayn o‘yin o‘ynalmadi.</p>'}${games ? '<p class="pnote">O‘yinni bossangiz, uning tahlili ochiladi.</p>' : ''}</div>
-    <div class="pact"><button class="bigbtn" id="pPlay">Onlayn o‘ynash</button><button class="bigbtn sec" id="pOut">Hisobdan chiqish</button></div>`;
+    <div class="pact"><button class="bigbtn" id="pPlay">Onlayn o‘ynash</button><button class="bigbtn sec" id="pLb">Reyting jadvali</button><button class="bigbtn sec" id="pOut">Hisobdan chiqish</button></div>`;
   if (O.editNick) {
     const inp = $('#pNick'); inp.focus(); inp.select();
     $('#pNickOk').onclick = () => changeNick(inp.value);
     $('#pNickNo').onclick = () => { O.editNick = false; O.nickErr = ''; renderProfile(); };
     inp.onkeydown = e => { if (e.key === 'Enter') changeNick(inp.value); if (e.key === 'Escape') $('#pNickNo').click(); };
   } else $('#pEdit').onclick = () => { O.editNick = true; O.nickErr = ''; renderProfile(); };
+  const fi = $('#fNick'); $('#fAdd').onclick = () => addFriend(fi.value); fi.onkeydown = e => { if (e.key === 'Enter') addFriend(fi.value); };
+  bindFriendRows(el);
   $('#pPlay').onclick = () => open();
+  $('#pLb').onclick = () => openLeader();
   $('#pOut').onclick = signOutNow;
   for (const r of el.querySelectorAll('.hrow')) r.onclick = () => reviewHist(O.hist[+r.dataset.h]);
+}
+async function saveStat(obj) {
+  if (!O.user || !O.prof) return;
+  Object.assign(O.prof, obj);
+  try { const { fs } = O.sdk; await fs.updateDoc(fs.doc(O.fs, 'users', O.user.uid), obj); } catch (e) { console.error(e); }
 }
 function suggestNick() {
   const base = String((O.user && (O.user.displayName || (O.user.email || '').split('@')[0])) || '')
@@ -671,16 +934,20 @@ setInterval(() => {
     el.textContent = fmt(r); el.className = 'clk' + (on ? ' on' : '') + (r < 20000 ? ' low' : '');
   }
   const g = O.g;
+  const gs = oppGone(); const bubs = O.bub ? Object.values(O.bub).filter(b => Date.now() - b.at < 5000).length : 0;
+  const sig = `${gs}|${bubs}`; if (sig !== O.tickSig) { O.tickSig = sig; FZ.render(); }
   if (g.status === 'active' && nMoves(g) >= 1) {
     const turn = nMoves(g) % 2 ? 'b' : 'w';
     if (remain(turn) < -600) claimTimeout();
   }
 }, 100);
 
-FZ.on = { open, render, bar, canMove, move, busy, openProfile, puzzleRated };
+addEventListener('online', () => paintAll()); addEventListener('offline', () => paintAll());
+FZ.on = { open, render, bar, canMove, move, busy, openProfile, puzzleRated, openLeader, saveStat, prof: () => O.prof };
 const rNew = document.getElementById('rNew');
 if (rNew) { const old = rNew.onclick; rNew.onclick = () => (G.fromOnline ? (G.fromOnline = false, toLobby()) : old && old()); }
 if (location.hash === '#onlayn' || new URLSearchParams(location.search).get('o')) open();
 else if (location.hash === '#profil') openProfile();
+else if (location.hash === '#reyting') openLeader();
 paintAccount();
 boot();

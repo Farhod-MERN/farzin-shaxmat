@@ -11,6 +11,20 @@
         ".read": "auth != null",
         ".write": "auth != null && ((!data.exists() && (newData.child('w/uid').val() === auth.uid || newData.child('b/uid').val() === auth.uid)) || data.child('w/uid').val() === auth.uid || data.child('b/uid').val() === auth.uid || (data.child('status').val() === 'waiting' && (newData.child('w/uid').val() === auth.uid || newData.child('b/uid').val() === auth.uid)))"
       }
+    },
+    "status": {
+      "$uid": {
+        ".read": "auth != null",
+        ".write": "auth != null && auth.uid === $uid"
+      }
+    },
+    "inbox": {
+      "$uid": {
+        ".read": "auth != null && auth.uid === $uid",
+        "$gid": {
+          ".write": "auth != null && (auth.uid === $uid || (!data.exists() && newData.child('from').val() === auth.uid) || data.child('from').val() === auth.uid)"
+        }
+      }
     }
   }
 }
