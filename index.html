@@ -233,6 +233,25 @@ button.nav:hover{color:var(--ink)}
 .gmode button b{display:block;font-weight:900;font-size:15px}.gmode button span{display:block;color:var(--mut);font-size:12px;font-weight:700;line-height:1.3}
 .gmode button.on{border-color:var(--tq);background:#2a3a5c}
 .gbox{background:var(--panel);border-radius:10px;padding:10px;margin:0 0 10px}
+.geye{display:flex;align-items:center;gap:10px;margin-bottom:10px}
+#eyeBtn{display:flex;align-items:center;gap:8px;background:var(--acc);color:var(--on-acc);font-weight:900;font-size:16px;border-radius:10px;padding:0 14px;min-height:46px;flex:none}
+#eyeBtn svg{width:22px;height:22px}#eyeBtn b{background:rgba(0,0,0,.16);border-radius:6px;padding:1px 6px;font-size:13px}
+#eyeBtn:disabled{opacity:.45;cursor:default}
+.gsteps{font-size:12px;font-weight:800;color:var(--mut);line-height:1.6}.gsteps i{font-style:normal;display:inline-grid;place-items:center;width:17px;height:17px;border-radius:50%;background:var(--p2);color:var(--ink);font-size:11px;margin:0 4px 0 6px}.gsteps i:first-child{margin-left:0}
+.gsteps i.on{background:var(--acc);color:var(--on-acc)}
+.gseg.g2{grid-template-columns:repeat(2,minmax(0,1fr))}
+.gpend{display:flex;gap:8px;margin-top:10px;flex-wrap:wrap}.gpend button{flex:1;min-height:44px;border-radius:9px;font-weight:900;background:var(--p2);color:var(--ink);padding:0 10px}.gpend button.pri{background:var(--acc);color:var(--on-acc)}
+.gpk{position:absolute;inset:3%;border-radius:50%;z-index:1;pointer-events:none;box-shadow:0 0 0 calc(var(--sq,80px)*.06) #e9c75c,0 0 14px 3px rgba(233,199,92,.8);animation:gpk 1.4s ease-in-out infinite}
+@keyframes gpk{50%{box-shadow:0 0 0 calc(var(--sq,80px)*.04) #e9c75c,0 0 4px 1px rgba(233,199,92,.5)}}
+.gsum{background:var(--p2);border-radius:9px;padding:9px 11px;margin-top:8px;font-size:13px;font-weight:700}
+.ghist{background:var(--panel);border-radius:10px;padding:10px 12px;margin:10px 0;font-size:13px;font-weight:700}
+.ghist h4{margin:0 0 6px;font-size:14px}.ghist .gh-row{display:flex;justify-content:space-between;gap:8px;padding:3px 0;border-top:1px solid #26355a;color:var(--mut)}.ghist .gh-row b{color:var(--ink)}
+.ghbar{display:flex;align-items:flex-end;gap:3px;height:42px;margin:4px 0 8px}.ghbar i{flex:1;background:var(--acc);border-radius:3px 3px 0 0;min-height:3px;opacity:.85}
+#ovP{white-space:pre-line}
+.fixbox{background:var(--panel);border-radius:10px;padding:10px;margin:0 0 10px}
+.fixgo{width:100%;min-height:48px;border-radius:10px;background:var(--acc);color:var(--on-acc);font-weight:900;font-size:15px}
+.fxh{font-weight:900;font-size:14px;color:var(--tq);margin-bottom:6px}.fxm{font-size:14px;font-weight:700;line-height:1.45}.fxm.good{color:#7fd39a}.fxm.bad{color:#f08a74}
+.fxb{display:flex;gap:6px;flex-wrap:wrap;margin-top:9px}.fxb button{flex:1;min-height:42px;border-radius:9px;font-weight:900;background:var(--p2);color:var(--ink);padding:0 10px}.fxb button.pri{background:var(--acc);color:var(--on-acc)}
 .gseg{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px;background:#111b2f;border-radius:8px;padding:3px}
 .gseg button{border-radius:6px;min-height:40px;font-weight:800;font-size:13px;color:var(--mut)}
 .gseg button.on{background:var(--p2);color:var(--ink)}
@@ -313,8 +332,9 @@ button.nav:hover{color:var(--ink)}
     <div class="row"><span>Rejim</span></div>
     <div class="gmode" id="gmode">
       <button data-g="coach"><b>Murabbiy bilan</b><span>Oddiy o‘yin, murabbiy izoh beradi</span></button>
-      <button data-g="guide"><b>Yordamchi bilan</b><span>Taxtada har bir yurish rangda baholanadi</span></button>
+      <button data-g="guide"><b>Yordamchi bilan</b><span>Stockfish orqada hisoblaydi, ishorani o‘zingiz ochasiz</span></button>
     </div>
+    <div class="ghist" id="gHist" hidden></div>
     <div class="row"><span>Rang</span>
       <div class="as" id="asBox">
                 <button data-c="w" title="Oqlar bilan" aria-label="Oqlar bilan"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" fill="#fff" stroke="#888"/></svg></button>
@@ -329,14 +349,19 @@ button.nav:hover{color:var(--ink)}
   </div>
   <div class="sect" id="game" hidden>
     <div class="gbox" id="gbox" hidden>
+      <div class="geye"><button id="eyeBtn"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 4.5C7 4.5 2.7 7.6 1 12c1.7 4.4 6 7.5 11 7.5s9.3-3.1 11-7.5c-1.7-4.4-6-7.5-11-7.5zm0 12.5a5 5 0 110-10 5 5 0 010 10zm0-8a3 3 0 100 6 3 3 0 000-6z"/></svg><span>Ishora</span><b id="eyeN">0/3</b></button><div class="gsteps" id="gSteps"><i>1</i>Xavflar<i>2</i>Qaysi figura<i>3</i>To‘liq javob</div></div>
       <div class="ginfo" id="gInfo"></div>
-      <div class="gseg" id="gseg"><button data-v="all">Barcha yurishlar</button><button data-v="top">Eng yaxshi 3 ta</button><button data-v="off">Yashirish</button></div>
-      <label class="gchk"><input type="checkbox" id="gThreat"> Xavf ostidagi donalar va raqib tahdidlari</label>
+      <div class="gopts" id="gOpts">
+      <div class="gseg g2" id="gseg"><button data-v="all">3-ishora: barcha yurishlar</button><button data-v="top">3-ishora: faqat strelkalar</button></div>
+      <label class="gchk"><input type="checkbox" id="gRetry"> Xato qilsam, qaytadan urinish taklif qilinsin</label>
+      <label class="gchk"><input type="checkbox" id="gOpen"> Ishoralar doim ochiq tursin</label>
       <div class="glegend"><span><i class="c0"></i>A’lo</span><span><i class="c1"></i>Yaxshi</span><span><i class="c2"></i>Shubhali</span><span><i class="c3"></i>Xavfli</span><span><i class="th"></i>Tahdid</span></div>
+      </div>
     </div>
     <div class="moves" id="moves"></div>
   </div>
   <div class="sect" id="review" hidden>
+    <div class="fixbox" id="fixBox" hidden></div>
     <div class="prog" id="prog"><i id="progI"></i></div>
     <div class="accs" id="accs"></div>
     <svg class="graph" id="graph" preserveAspectRatio="none"></svg>
@@ -646,8 +671,8 @@ const TCS=[['Vaqtsiz',null,0,0],['Bullet','1+0',60,0],['Blits','3+2',180,2],['Bl
 let saved={};try{saved=JSON.parse(localStorage.getItem('farzin')||'{}')}catch(e){}
 const G={tcI:0,tc:null,clock:{w:0,b:0},clockOn:false,turnStart:0,gid:0,st:fromFen(START),hist:[],sans:[],moves:[],keys:{},view:0,rv:null,me:'w',pick:saved.c||'w',level:saved.l??1,flip:false,sel:-1,legal:[],last:null,over:null,busy:false,hint:null,before:null,bestSan:'',phase:'setup'};
 if(typeof saved.t==='number')G.tcI=saved.t;
-G.mode=saved.m==='guide'?'guide':'coach';G.gview=['all','top','off'].includes(saved.gv)?saved.gv:'all';G.gthreat=saved.gt!==false;G.guide=false;G.map=null;
-const store=()=>{try{localStorage.setItem('farzin',JSON.stringify({c:G.pick,l:G.level,t:G.tcI,m:G.mode,gv:G.gview,gt:G.gthreat}))}catch(e){}};
+G.mode=saved.m==='guide'?'guide':'coach';G.gview=saved.gv==='top'?'top':'all';G.gopen=saved.go===true;G.gretry=saved.gr!==false;G.eye=0;G.pend=null;G.fix=null;G.gs=null;G.guide=false;G.map=null;
+const store=()=>{try{localStorage.setItem('farzin',JSON.stringify({c:G.pick,l:G.level,t:G.tcI,m:G.mode,gv:G.gview,go:G.gopen,gr:G.gretry}))}catch(e){}};
 const pickR=a=>a[Math.floor(Math.random()*a.length)];
 
 const B=$('#board'),promo=$('#promo');
@@ -673,7 +698,7 @@ function bar(col){
   const name=pz?(mine?`<b>Siz</b><span>(${P.rating})</span>`:`<b>Lichess masalasi</b><span>(${P.cur?P.cur.r:'…'})</span>`):mine?'<b>Siz</b>':`<b>${COACH}</b><span>(${lv.r})</span>`;
   return `<div class="av ${mine?'me':'bot'}">${pimg(mine?'w':'b',mine?'k':'n')}</div>
   <div><div class="who">${name}</div><div class="cap">${pz?'':res[col]+(adv>0?`<i>+${adv}</i>`:'')}</div></div>
-  ${mine?'':`<div class="think${G.busy?' on':''}">o‘ylayapti…</div>`}${G.phase==='game'&&G.tc?`<div class="clk" id="clk-${col}">${fmtClk(remain(col))}</div>`:''}`}
+  ${mine?'':`<div class="think${G.busy&&!G.pend?' on':''}">o‘ylayapti…</div>`}${G.phase==='game'&&G.tc?`<div class="clk" id="clk-${col}">${fmtClk(remain(col))}</div>`:''}`}
 
 const CLS={best:['Eng yaxshi','★','#4fae6f'],exc:['A’lo','!','#7dbb4c'],good:['Yaxshi','✓','#8f9f62'],inac:['Noaniqlik','?!','#e2b02a'],mist:['Xato','?','#ec8030'],blun:['Qo‘pol xato','??','#de3f2c']};
 function arrowsSvg(list){
@@ -692,40 +717,47 @@ function render(){
   const rv=G.phase==='review'&&G.rv;
   const st=rv?G.rv.pos[G.view]:G.st,last=rv?(G.view?G.rv.moves[G.view-1]:null):G.last;
   const chk=G.phase!=='setup'&&inCheck(st)?kingSq(st.b,st.t==='w'):-1;
-  const tg=!rv&&G.sel>=0?G.legal.filter(m=>m.f===G.sel):[];
+  const tg=(!rv||G.fix)&&G.sel>=0?G.legal.filter(m=>m.f===G.sel):[];
   const bc=rv&&G.view?G.rv.cls[G.view-1]:null;
   const GM=!rv&&G.phase==='game'&&G.guide&&G.map&&!G.over&&G.st.t===G.me&&G.map.key===G.moves.length?G.map:null;
-  const gsel=GM&&G.sel>=0?GM.list.filter(x=>x.m.f===G.sel):null;
+  const eff=GM?(G.gopen?3:G.eye):0,gsel=GM&&eff>=3&&G.sel>=0?GM.list.filter(x=>x.m.f===G.sel):null;
   let h='';
   for(let k=0;k<64;k++){
     const i=G.flip?63-k:k,r=i>>3,f=i&7;
     let cl='sq '+((r+f)%2===0?'l':'d');
     if(last&&(i===last.f||i===last.t))cl+=' last';
-    if(!rv&&i===G.sel)cl+=' sel';
+    if((!rv||G.fix)&&i===G.sel)cl+=' sel';
     if(!rv&&G.hint&&(i===G.hint.f||i===G.hint.t))cl+=' hint';
     if(i===chk)cl+=' chk';
-    const t=tg.find(m=>m.t===i);if(t&&!GM)cl+=' tg'+(st.b[i]||t.ep?' cp':'');
+    const t=tg.find(m=>m.t===i);if(t&&!gsel&&!(GM&&eff>=3&&G.gview==='all'))cl+=' tg'+(st.b[i]||t.ep?' cp':'');
     const p=st.b[i];
     const co=(k%8===0?`<span class="rk">${8-r}</span>`:'')+(k>=56?`<span class="fl">${FL[f]}</span>`:'');
     const bd=bc&&last&&i===last.t?`<span class="badge" style="background:${CLS[bc][2]}">${CLS[bc][1]}</span>`:'';
     let gx='';
     if(G.phase==='learn'&&window.LEARN)gx+=window.LEARN.mark(i);
     if(GM){
-      if(G.gthreat&&GM.hang.has(i))gx+='<span class="gh"></span>';
-      if(gsel){const c=gsel.filter(x=>x.m.t===i);if(c.length){const k=Math.min(...c.map(x=>x.cls));gx+=p||c[0].m.ep?`<span class="gr c${k}"></span>`:`<span class="gd big c${k}"></span>`}}
+      if(eff>=1&&GM.hang.has(i))gx+='<span class="gh"></span>';
+      if(eff===2&&GM.top[0]&&i===GM.top[0].m.f)gx+='<span class="gpk"></span>';
+      if(eff<3){}
+      else if(gsel){const c=gsel.filter(x=>x.m.t===i);if(c.length){const k=Math.min(...c.map(x=>x.cls));gx+=p||c[0].m.ep?`<span class="gr c${k}"></span>`:`<span class="gd big c${k}"></span>`}}
       else if(G.gview==='all'){
         if(GM.to[i]!=null)gx+=p||GM.ep===i?`<span class="gr c${GM.to[i]}"></span>`:`<span class="gd c${GM.to[i]}"></span>`;
         if(GM.from[i]!=null)gx+=`<span class="gb c${GM.from[i]}"></span>`}}
     h+=`<div class="${cl}" data-i="${i}">${co}${gx}${p?`<span class="pc ${pk(p)}"></span>`:''}${bd}</div>`}
   B.innerHTML=h;B.appendChild(promo);
-  if(rv&&bc&&bc!=='best'){const pa=G.rv.an[G.view-1];if(pa&&pa.best)B.insertAdjacentHTML('beforeend',arrowSvg(pa.best,'#3fb7a8'))}
+  if(rv&&G.fix&&G.fix.arrow)B.insertAdjacentHTML('beforeend',arrowsSvg([{...G.fix.arrow,w:.19,op:.9}]));
+  if(rv&&!G.fix&&bc&&bc!=='best'){const pa=G.rv.an[G.view-1];if(pa&&pa.best)B.insertAdjacentHTML('beforeend',arrowSvg(pa.best,'#3fb7a8'))}
   if(GM&&!gsel){const A=[];
-    if(G.gthreat)for(const t of GM.threats)A.push({f:t[0],t:t[1],col:'#e2412b',w:.13,op:.85,dash:1});
-    if(G.gview!=='off')GM.top.forEach((x,j)=>A.push({f:x.m.f,t:x.m.t,col:j?['#19b05a','#a5d13a','#f3c42c','#e2412b'][x.cls]:'#19b05a',w:j?.12:.21,op:j?.6:.88}));
+    if(eff>=1)for(const t of GM.threats)A.push({f:t[0],t:t[1],col:'#e2412b',w:.13,op:.85,dash:1});
+    if(eff>=3)GM.top.forEach((x,j)=>A.push({f:x.m.f,t:x.m.t,col:j?['#19b05a','#a5d13a','#f3c42c','#e2412b'][x.cls]:'#19b05a',w:j?.12:.21,op:j?.6:.88}));
     if(A.length)B.insertAdjacentHTML('beforeend',arrowsSvg(A))}
   if(G.phase==='learn'&&window.LEARN){const A=window.LEARN.arrows();if(A.length)B.insertAdjacentHTML('beforeend',arrowsSvg(A))}
   if(G.phase==='game'){const gb=$('#gbox');gb.hidden=!G.guide;
-    if(G.guide){for(const b of document.querySelectorAll('#gseg button'))b.classList.toggle('on',b.dataset.v===G.gview);$('#gThreat').checked=G.gthreat;$('#gInfo').innerHTML=guideInfo()}}
+    if(G.guide){for(const b of document.querySelectorAll('#gseg button'))b.classList.toggle('on',b.dataset.v===G.gview);
+      $('#gRetry').checked=G.gretry;$('#gOpen').checked=G.gopen;$('#gInfo').innerHTML=guideInfo();
+      const e=G.gopen?3:G.eye,my=!G.over&&!G.pend&&G.st.t===G.me&&!G.busy;
+      $('#eyeN').textContent=e+'/3';$('#eyeBtn').disabled=!my||e>=3;document.querySelector('.geye').style.display=G.gopen||G.pend?'none':'';
+      document.querySelectorAll('#gSteps i').forEach((x,k)=>x.classList.toggle('on',k<e))}}
   const bottom=G.flip?'b':'w',top=bottom==='w'?'b':'w';
   $('#topBar').innerHTML=bar(top);$('#botBar').innerHTML=bar(bottom);
   if(G.phase==='game'){
@@ -736,7 +768,8 @@ function render(){
     const sc=$('#game');sc.scrollTop=sc.scrollHeight;mv.scrollLeft=mv.scrollWidth;
     const canUndo=!G.tc&&!G.busy&&G.hist.some(x=>x.st.t===G.me);
     $('#undoBtn').disabled=!canUndo;$('#hintBtn').disabled=G.busy||!!G.over||G.st.t!==G.me;
-    $('#resignL').textContent=G.over?'Tahlil':'Taslim'}
+    $('#resignL').textContent=G.over?'Tahlil':'Taslim';
+    $('#hintBtn').lastChild.textContent=G.guide?'Ishora '+(G.gopen?3:G.eye)+'/3':'Maslahat';if(G.guide)$('#hintBtn').disabled=G.gopen||G.busy||!!G.over||!!G.pend||G.st.t!==G.me||G.eye>=3}
   if(rv)renderReview();
   if(G.phase==='puzzle')renderPuzzle();
   if(G.phase==='learn'&&window.LEARN)window.LEARN.panel();
@@ -748,11 +781,14 @@ function renderSetup(){
   for(const b of document.querySelectorAll('#gmode button'))b.classList.toggle('on',b.dataset.g===G.mode);
   $('#tcs').innerHTML=TCS.map(([n,l],i)=>`<button data-t="${i}" class="${i===G.tcI?'on':''}">${l||'∞'}<span>${n}</span></button>`).join('');
   $('#levels').innerHTML=LEVELS.map((l,i)=>`<button class="lv${i===G.level?' on':''}" data-l="${i}"><b>${l.n}<em>(${l.r})</em></b><span>${l.d}</span></button>`).join('');
-  for(const b of document.querySelectorAll('#asBox button'))b.classList.toggle('on',b.dataset.c===G.pick)}
+  for(const b of document.querySelectorAll('#asBox button'))b.classList.toggle('on',b.dataset.c===G.pick);renderGHist()}
 $('#levels').addEventListener('click',e=>{const b=e.target.closest('.lv');if(!b)return;G.level=+b.dataset.l;store();renderSetup();render()});
 $('#gmode').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;G.mode=b.dataset.g;store();renderSetup()});
 $('#gseg').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;G.gview=b.dataset.v;store();render()});
-$('#gThreat').onchange=e=>{G.gthreat=e.target.checked;store();render()};
+$('#gRetry').onchange=e=>{G.gretry=e.target.checked;store();render()};
+$('#gOpen').onchange=e=>{G.gopen=e.target.checked;store();render()};
+$('#eyeBtn').onclick=()=>eyePress();
+$('#gInfo').addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(!b)return;if(b.dataset.a==='retry')gRetry();else gContinue()});
 $('#tcs').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;G.tcI=+b.dataset.t;store();renderSetup()});
 $('#asBox').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;G.pick=b.dataset.c;store();renderSetup()});
 
@@ -764,13 +800,14 @@ function setPhase(p){if(G.phase!==p)try{scrollTo(0,0)}catch(e){}const prev=G.pha
   for(const[id,ph]of[['#setup','setup'],['#playBtn','setup'],['#game','game'],['#ctl','game'],['#review','review'],['#rnav','review'],['#puzzle','puzzle'],['#pctl','puzzle'],['#online','online'],['#octl','online'],['#profilePage','profile'],['#leaderPage','leader'],['#learn','learn'],['#lctl','learn']])$(id).hidden=p!==ph;
   document.querySelector('.app').classList.toggle('prof',p==='profile'||p==='leader');
   if(prev==='game'&&p!=='game')clearGame();
+  if(prev==='review'&&p!=='review'&&G.fix)fixEnd(true);
   if(prev==='puzzle'&&p!=='puzzle'){try{if(P.rush&&!P.rush.over){P.rush.over=true;clearInterval(P.rushT);clearTimeout(P.timer)}}catch(e){}}
   const md=p==='puzzle'?'puzzle':p==='profile'?'profile':p==='leader'?'leader':p==='learn'?'learn':p==='online'||(p==='review'&&G.fromOnline)?'online':'play';
   for(const b of document.querySelectorAll('.nav[data-mode]'))b.classList.toggle('on',b.dataset.mode===md);
   for(const b of document.querySelectorAll('.qnav [data-q]'))b.classList.toggle('on',b.dataset.q===md);
   $('#ebar').classList.toggle('on',p==='review');if(p!=='review')G.rv=null;
   $('#title').textContent=p==='setup'?'Murabbiy bilan o‘ynash':p==='game'?`${G.guide?'Yordamchi':'O‘yin'} · ${LEVELS[G.level].n}${G.tc?' · '+G.tc.label:''}`:p==='puzzle'?'Masalalar':p==='online'?'Onlayn o‘yin':p==='learn'?'O‘rganish':'O‘yin tahlili'}
-function toSetup(){G.fromOnline=false;clearTimeout(P.timer);setPhase('setup');G.me='w';G.flip=false;G.st=fromFen(START);G.last=null;G.over=null;G.hint=null;G.sel=-1;G.busy=false;G.gid++;say('Darajani va rangni tanlang, keyin “O‘ynash” tugmasini bosing.');render()}
+function toSetup(){G.fromOnline=false;G.pend=null;try{renderGHist()}catch(e){}clearTimeout(P.timer);setPhase('setup');G.me='w';G.flip=false;G.st=fromFen(START);G.last=null;G.over=null;G.hint=null;G.sel=-1;G.busy=false;G.gid++;say('Darajani va rangni tanlang, keyin “O‘ynash” tugmasini bosing.');render()}
 
 /* ---- Yordamchi rejim: har bir yurishni baholash ---- */
 const GCL=['a’lo','yaxshi','shubhali','xavfli'];
@@ -818,19 +855,54 @@ function guideCompute(){
   const q=scoreAll(st,2,800);if(q)G.map=buildMap(st,q,'dvigatel, 2 yurish chuqurlik');
   setTimeout(()=>{if(stale())return;
     const r=scoreAll(st,3,G.tc?500:1200);if(r){G.map=buildMap(st,r,'dvigatel, 3 yurish chuqurlik');render()}
-    // Stockfish faqat barcha yurishlarni yetarli chuqurlikda hisoblasa ishlatiladi
-    if(SF.ok&&G.legal.length<=60){
-      const n=G.legal.length;
-      sfMulti(toFen(st),n,G.tc?900:2000).then(x=>{
-        if(!x||x.d<8||stale())return;
-        const sf={};for(const l of x.lines)sf[l.u]=l.v;
-        if(G.legal.some(m=>sf[uciOf(m)]==null))return;
-        G.map=buildMap(st,G.legal.map(m=>({m,v:sf[uciOf(m)]})),`Stockfish, ${x.d} yurish chuqurlik`);render()})}},30)}
+    if(SF.ok)guideSF(st,stale)},30)}
+// Stockfish 19 to‘liq kuchda: avval eng yaxshi 3 yurish chuqur, keyin barcha yurishlar baholanadi
+function gTime(base){return G.tc?Math.max(300,Math.min(base,remain(G.me)/40)):base}
+function mergeMap(st,top,all,src){
+  const B=top[0].v,low=top[top.length-1].v,prev=G.map&&G.map.list||[],pb=prev.length?Math.max(...prev.map(x=>x.v)):0;
+  const deep={};for(const l of top)deep[l.u]=l.v;
+  const list=G.legal.map(m=>{const u=uciOf(m);
+    if(deep[u]!=null)return{m,v:deep[u]};
+    let v=all&&all[u]!=null?all[u]:null;
+    if(v==null){const p=prev.find(x=>uciOf(x.m)===u);v=p?B-(pb-p.v):low-300}
+    return{m,v:Math.min(v,low-1)}});
+  return buildMap(st,list,src)}
+function guideSF(st,stale){
+  const n=G.legal.length,k=Math.min(3,n),fen=toFen(st);
+  SF.guide=true;
+  sfMulti(fen,k,gTime(2500)).then(x=>{
+    if(stale()){SF.guide=false;return}
+    if(!x){SF.guide=false;return}
+    const top=x.lines.slice().sort((a,b)=>b.v-a.v);
+    G.map=mergeMap(st,top,null,`Stockfish 19, ${x.d} yurish chuqurlik · qolganlari hisoblanmoqda…`);G.map.sfTop=top;G.map.sfD=x.d;render();
+    if(n<=k){G.map.src=`Stockfish 19, ${x.d} yurish chuqurlik`;SF.guide=false;render();return}
+    sfMulti(fen,n,gTime(2000)).then(y=>{
+      SF.guide=false;
+      if(stale()||!G.map)return;
+      let all=null;
+      if(y&&y.d>=4){all={};for(const l of y.lines)all[l.u]=l.v}
+      G.map=mergeMap(st,top,all,`Stockfish 19 · eng yaxshilari ${x.d}, qolganlari ${y?y.d:'-'} yurish chuqurlik`);G.map.sfTop=top;G.map.sfD=x.d;render()})})}
+const PNAME={p:'Piyoda',n:'Ot',b:'Fil',r:'Ruh',q:'Farzin',k:'Shoh'};
+function newGs(){return{n:0,top3:0,best:0,eye:0,eyeMv:0,retry:0,c:{best:0,exc:0,good:0,inac:0,mist:0,blun:0}}}
+function eyePress(){
+  if(!G.guide||G.gopen||G.over||G.pend||G.busy||G.st.t!==G.me||G.eye>=3)return;
+  G.eye++;if(G.gs)G.gs.eye++;G.sel=-1;render()}
 function guideInfo(){
   const M=G.map;
+  if(G.pend)return G.pend.html;
   if(G.over)return '';
   if(G.st.t!==G.me)return '<small>Raqib o‘ylayapti…</small>';
+  const eff=G.gopen?3:G.eye;
+  const src=M&&M.sfTop?`<small>${M.src}</small>`:'<small><span class="spin"></span>Stockfish hisoblayapti…</small>';
+  if(eff===0)return `<b>O‘zingiz o‘ylang.</b> Qaysi figurangiz xavf ostida? Raqib nimaga tahdid qilyapti? Eng kuchli yurish qaysi? Yordam kerak bo‘lsa “Ishora”ni bosing.${src}`;
   if(!M)return '<small><span class="spin"></span>Yurishlar baholanmoqda…</small>';
+  if(eff===1){
+    const hs=[...M.hang].map(i=>pimg(G.me,G.st.b[i].toLowerCase())+sqn(i));
+    const th=M.threats.map(([f,t])=>`${PNAME[G.st.b[f].toLowerCase()]} ${sqn(f)} → ${sqn(t)}`);
+    return `<b>1-ishora — xavflar.</b> `+(hs.length?`Xavf ostida: ${hs.join(', ')} (qizil katak). `:'Hozir hech bir figurangiz xavf ostida emas. ')+
+      (th.length?`Raqib tahdidi: ${th.join(', ')} (qizil uzuq strelka).`:'Raqibda aniq tahdid yo‘q — o‘z rejangizni tuzing.')+src}
+  if(eff===2&&M.top[0]){const b=M.top[0].m;
+    return `<b>2-ishora:</b> ${pimg(G.me,G.st.b[b.f].toLowerCase())} <b>${PNAME[G.st.b[b.f].toLowerCase()]} ${sqn(b.f)}</b> bilan yuring (oltin halqa). Qayerga yurishni o‘zingiz toping.${src}`}
   const sel=G.sel>=0?M.list.filter(x=>x.m.f===G.sel):null;
   if(sel&&sel.length){const b=sel[0];return `Bu figuraning eng yaxshi yurishi: <b>${san(G.st,b.m,G.legal)}</b> (${GCL[b.cls]}) — ${why(G.st,b.m,M.hang)}.<small>${sel.length} ta yurish: ${[0,1,2,3].map(c=>[c,sel.filter(x=>x.cls===c).length]).filter(x=>x[1]).map(x=>`${x[1]} ${GCL[x[0]]}`).join(', ')}.</small>`}
   const hn=M.hang.size?` Xavf ostida: ${[...M.hang].map(i=>pimg(G.me,G.st.b[i].toLowerCase())+sqn(i)).join(', ')}.`:'';
@@ -842,7 +914,7 @@ function clearGame(){try{localStorage.removeItem(SAVEK)}catch(e){}}
 function saveGame(){
   if(G.phase!=='game')return;
   if(G.over){clearGame();return}
-  try{localStorage.setItem(SAVEK,JSON.stringify({v:1,mv:G.moves.map(uciOf),me:G.me,lv:G.level,tcI:G.tcI,tc:G.tc,clock:{w:remain('w'),b:remain('b')},on:G.clockOn,flip:G.flip,g:G.guide,at:Date.now()}))}catch(e){}}
+  try{localStorage.setItem(SAVEK,JSON.stringify({v:1,mv:G.moves.map(uciOf),me:G.me,lv:G.level,tcI:G.tcI,tc:G.tc,clock:{w:remain('w'),b:remain('b')},on:G.clockOn,flip:G.flip,g:G.guide,gs:G.gs,at:Date.now()}))}catch(e){}}
 function restoreGame(){
   let d=null;try{d=JSON.parse(localStorage.getItem(SAVEK)||'null')}catch(e){}
   if(!d||d.v!==1||!Array.isArray(d.mv))return false;
@@ -851,7 +923,7 @@ function restoreGame(){
     G.sans.push(san(G.st,m,legal(G.st)));G.hist.push({st:G.st,last:G.last,keys:{...G.keys}});
     G.st=make(G.st,m);G.last=m;G.moves.push(m);const k=key(G.st);G.keys[k]=(G.keys[k]||0)+1}
   if(endState(G.st,G.keys[key(G.st)])){clearGame();toSetup();return false}
-  G.guide=!!d.g;G.map=null;G.me=d.me==='b'?'b':'w';G.level=LEVELS[d.lv]?d.lv:1;G.tcI=d.tcI||0;G.tc=d.tc||null;G.flip=!!d.flip;
+  G.guide=!!d.g;G.map=null;G.eye=0;G.pend=null;G.gs=G.guide?(d.gs&&typeof d.gs.n==='number'?d.gs:newGs()):null;G.me=d.me==='b'?'b':'w';G.level=LEVELS[d.lv]?d.lv:1;G.tcI=d.tcI||0;G.tc=d.tc||null;G.flip=!!d.flip;
   G.clock=d.clock||{w:0,b:0};G.clockOn=!!d.on;G.turnStart=performance.now();
   setPhase('game');
   say(`O‘yin to‘xtagan joyidan davom etyapti (${G.moves.length} ta yurish).`+(G.tc?' Siz yo‘q paytingizda soat to‘xtab turdi.':''),'good');
@@ -863,16 +935,16 @@ document.addEventListener('visibilitychange',()=>{if(document.visibilityState===
 function startGame(){
   snd(false);
   G.gid++;G.st=fromFen(START);G.hist=[];G.sans=[];G.moves=[];G.keys={};G.keys[key(G.st)]=1;G.last=null;G.over=null;G.sel=-1;G.hint=null;G.busy=false;
-  G.me=G.pick==='r'?(Math.random()<.5?'w':'b'):G.pick;G.flip=G.me==='b';G.guide=G.mode==='guide';G.map=null;
+  G.me=G.pick==='r'?(Math.random()<.5?'w':'b'):G.pick;G.flip=G.me==='b';G.guide=G.mode==='guide';G.map=null;G.eye=0;G.pend=null;G.gs=G.guide?newGs():null;
   const tc=TCS[G.tcI];G.tc=tc[1]?{label:tc[1],base:tc[2]*1000,inc:tc[3]*1000}:null;
   G.clock={w:G.tc?G.tc.base:0,b:G.tc?G.tc.base:0};G.clockOn=false;
   setPhase('game');
-  if(G.guide&&G.me==='w'){say('Yordamchi rejim. Taxtadagi nuqtalar figuralaringiz qayerga yura olishini ko‘rsatadi: yashil — a’lo, sariq — shubhali, qizil — xavfli. Figurani bossangiz, faqat uning yurishlari qoladi.');prepTurn()}
+  if(G.guide&&G.me==='w'){say(G.gopen?'Yordamchi rejim: ishoralar doim ochiq. Yashil — a’lo, sariq — shubhali, qizil — xavfli.':'Yordamchi rejim. Stockfish har bir pozitsiyani orqada hisoblaydi. Avval o‘zingiz o‘ylang, kerak bo‘lsa “Ishora” tugmasini bosing.');prepTurn()}
   else if(G.me==='w'){say('Siz oqlar bilan o‘ynaysiz. Markazni egallang — e4 yoki d4 yaxshi boshlanish.');prepTurn()}
   else{say('Siz qoralar bilan o‘ynaysiz. Men birinchi yuraman — markazga e’tibor bering.');render();botMove()}}
 
 function prepTurn(){
-  G.legal=legal(G.st);G.map=null;if(G.guide)guideCompute();render();
+  G.legal=legal(G.st);G.map=null;G.eye=0;if(G.guide)guideCompute();render();
   setTimeout(()=>{if(G.over||G.st.t!==G.me)return;const r=think(G.st,2,0,G.tc?200:700);if(r){G.before=Math.max(-3000,Math.min(3000,r.bv));G.bestSan=san(G.st,r.best,G.legal)}},30)}
 
 function play(m){
@@ -911,9 +983,10 @@ function checkOver(k){
 
 function endGame(o){
   clearGame();render();
-  if(o.win===G.me){say('Tabriklayman, siz yutdingiz! Zo‘r o‘yin bo‘ldi.','good');modal('G‘alaba!',o.why+'. Siz yutdingiz.')}
-  else if(o.win){say('Bu safar men yutdim. Xatolardan o‘rganamiz — yana o‘ynaymizmi?','bad');modal('Mag‘lubiyat',o.why+'. Murabbiy yutdi.')}
-  else{say('Durang! '+o.why[0].toUpperCase()+o.why.slice(1)+'.');modal('Durang',o.why[0].toUpperCase()+o.why.slice(1)+'.')}}
+  G.pend=null;const gx=G.guide?gSummary(o):'';G.gs=null;
+  if(o.win===G.me){say('Tabriklayman, siz yutdingiz! Zo‘r o‘yin bo‘ldi.','good');modal('G‘alaba!',o.why+'. Siz yutdingiz.'+gx)}
+  else if(o.win){say('Bu safar men yutdim. Xatolardan o‘rganamiz — yana o‘ynaymizmi?','bad');modal('Mag‘lubiyat',o.why+'. Murabbiy yutdi.'+gx)}
+  else{say('Durang! '+o.why[0].toUpperCase()+o.why.slice(1)+'.');modal('Durang',o.why[0].toUpperCase()+o.why.slice(1)+'.'+gx)}}
 
 function modal(t,p,btns){
   $('#ovT').textContent=t;$('#ovP').textContent=p;
@@ -925,13 +998,13 @@ function modal(t,p,btns){
 function userMove(m){
   promo.classList.remove('on');
   if(G.phase==='puzzle'){puzzleMove(m);return}
+  if(G.phase==='review'&&G.fix){fixMove(m);return}
   if(G.phase==='online'){window.FZ.on.move(m);return}
   if(G.phase==='learn'){window.LEARN.move(m);return}
+  if(SF.guide&&SF.w){SF.w.postMessage('stop');SF.guide=false}
   const before=G.before,best=G.bestSan,wasFm=G.st.fm;
-  const gm=G.guide&&G.map?G.map.list.find(x=>uciOf(x.m)===uciOf(m)):null,gbest=G.guide&&G.map?G.map.bestSan:'';
+  if(G.guide){guideMove(m);return}
   play(m);
-  if(gm&&!G.over){const t=[['A’lo yurish!','Eng yaxshi yurishlardan biri.'],['Yaxshi yurish.',`Eng kuchlisi ${gbest} edi.`],['Shubhali yurish.',`${gbest} yaxshiroq edi — sariq nuqtalarga ehtiyot bo‘ling.`],['Xavfli yurish!',`${gbest} yurish kerak edi. “Orqaga” tugmasi bilan qaytarishingiz mumkin.`]][gm.cls];
-    say(t[0]+' '+t[1],gm.cls<=1?'good':'bad');G.busy=true;render();setTimeout(()=>botMove(true),40);return}
   if(G.over){render();return}
   G.busy=true;render();
   setTimeout(()=>{
@@ -945,6 +1018,66 @@ function userMove(m){
       else if(loss<250)say(`Noaniqlik. ${best} yaxshiroq edi — donalaringiz himoyalanganini tekshiring.`,'bad');
       else say(`Qo‘pol xato! ${best} yurish kerak edi. “Orqaga” tugmasi bilan qaytarishingiz mumkin.`,'bad')}
     botMove(true)},40)}
+
+/* ---- Yordamchi: yurishni Stockfish bilan baholash ---- */
+const vwp=v=>v>=50000?100:v<=-50000?0:wp({cp:v});
+async function judgeMove(st0,m,M){
+  const u=uciOf(m),n=legal(st0).length;let top=M&&M.sfTop||null;
+  if(SF.ok&&!top){const x=await sfMulti(toFen(st0),Math.min(3,n),G.tc?400:900);if(x)top=x.lines.slice().sort((a,b)=>b.v-a.v)}
+  if(!top){const L=M?M.list:null;if(!L)return null;
+    const hit=L.find(x=>uciOf(x.m)===u),bv=L[0].v,v=hit?hit.v:bv-300;
+    return{loss:Math.max(0,vwp(bv)-vwp(v)),top3:L.slice(0,3).includes(hit),isBest:hit===L[0],bestU:uciOf(L[0].m),reply:null}}
+  const hit=top.find(l=>l.u===u);let v,reply=null;
+  const nx=make(st0,m),nl=legal(nx);
+  if(hit)v=hit.v;
+  else if(!nl.length)v=inCheck(nx)?100000:0;
+  else{const a=SF.ok?await sfGo(toFen(nx),{movetime:G.tc?300:700,depth:18}):null;
+    if(a){v=-(a.mate!==undefined?(a.mate>0?100000-a.mate:-100000-a.mate):a.cp);reply=a.best}else v=top[top.length-1].v-150}
+  return{loss:Math.max(0,vwp(top[0].v)-vwp(v)),top3:!!hit,isBest:u===top[0].u,bestU:top[0].u,reply}}
+function gCls(j){return j.isBest?'best':j.loss<2?'exc':j.loss<5?'good':j.loss<10?'inac':j.loss<20?'mist':'blun'}
+function gRecord(c,j,eyed){const S=G.gs;if(!S)return;S.n++;if(j.top3||c==='best')S.top3++;if(c==='best')S.best++;S.c[c]++;if(eyed)S.eyeMv++}
+async function guideMove(m){
+  const st0=G.st,M=G.map&&G.map.key===G.moves.length?G.map:null,eyed=G.eye>0||G.gopen,eyeLv=G.eye,gid=G.gid;
+  const s0=san(st0,m,G.legal);
+  play(m);
+  if(G.over){gRecord('best',{top3:true},eyed);render();return}
+  G.busy=true;say('Yurishingizni Stockfish tekshiryapti…');render();
+  const j=await judgeMove(st0,m,M);
+  if(gid!==G.gid||G.phase!=='game')return;
+  if(!j){G.busy=false;botMove(false);return}
+  const c=gCls(j),bestSan=sanU(st0,j.bestU),rp=j.reply?sanU(G.st,j.reply):'';
+  const pv=j.reply?fromUci(G.st,j.reply):null,rTxt=rp?` Raqib endi ${rp} bilan javob beradi${pv&&pv.c?` va ${ACC[pv.c.toLowerCase()]} oladi`:''}.`:'';
+  if((c==='mist'||c==='blun')&&G.gretry&&!G.tc){
+    G.pend={c,j,eyed,M,eye:eyeLv,s0,bestSan,rTxt,
+      html:`<b style="color:#f08a74">${c==='blun'?'Qo‘pol xato':'Xato'}: ${fig(s0)}.</b>${rTxt||' Bu yurish pozitsiyangizni ancha yomonlashtiradi.'} Yaxshiroq yurishni o‘zingiz topib ko‘ring.<div class="gpend"><button class="pri" data-a="retry">↺ Qaytadan urinish</button><button data-a="go">Davom etish</button></div>`};
+    say(`${c==='blun'?'Qo‘pol xato!':'Xato!'}${rTxt} Qaytadan urinib ko‘ring.`,'bad');render();return}
+  gRecord(c,j,eyed);
+  const T={best:'★ Eng yaxshi yurish! Stockfish ham aynan shuni tanlardi.',exc:'A’lo! Stockfish’ning eng yaxshi yurishlaridan biri.',good:`Yaxshi yurish. Eng kuchlisi ${bestSan} edi.`,
+    inac:`Noaniqlik. ${bestSan} yaxshiroq edi.${rTxt}`,mist:`Xato! Eng yaxshisi ${bestSan} edi.${rTxt}`,blun:`Qo‘pol xato! ${bestSan} kerak edi.${rTxt}`}[c];
+  say(T,c==='best'||c==='exc'||c==='good'?'good':'bad');
+  botMove(true)}
+function gRetry(){const p=G.pend;if(!p)return;G.pend=null;if(G.gs)G.gs.retry++;
+  const h=G.hist.pop();G.sans.pop();G.moves.pop();G.st=h.st;G.last=h.last;G.keys=h.keys;G.over=null;G.sel=-1;G.hint=null;G.busy=false;
+  G.legal=legal(G.st);G.eye=p.eye;
+  if(p.M&&p.M.key===G.moves.length){G.map=p.M;if(!p.M.sfTop)guideCompute()}else{G.map=null;guideCompute()}
+  say('Yaxshi, qaytadan o‘ylab ko‘ring. Raqibning javobini oldindan tekshiring.');render()}
+function gContinue(){const p=G.pend;if(!p)return;G.pend=null;gRecord(p.c,p.j,p.eyed);
+  say(`${p.c==='blun'?'Qo‘pol xato':'Xato'} edi: eng yaxshisi ${p.bestSan} edi.${p.rTxt}`,'bad');botMove(true)}
+function gSummary(o){
+  const S=G.gs;if(!S||!S.n)return'';
+  const pct=Math.round(S.top3/S.n*100);let H=[];try{H=JSON.parse(localStorage.getItem('ace-guide-hist')||'[]')}catch(e){}
+  const prev=H.slice(-5),avg=prev.length?Math.round(prev.reduce((a,x)=>a+x.p,0)/prev.length):null;
+  H.push({d:Date.now(),p:pct,n:S.n,e:S.eye,em:S.eyeMv,r:S.retry,b:S.best,res:o.win===G.me?1:o.win?0:.5,lv:G.level});
+  try{localStorage.setItem('ace-guide-hist',JSON.stringify(H.slice(-50)))}catch(e){}
+  return `\n\nYordamchi hisoboti:\n• ${S.n} ta yurishingizdan ${S.top3} tasi (${pct}%) Stockfish’ning eng yaxshi 3 yurishidan, ${S.best} tasi aynan eng yaxshisi.\n• Ishora: ${S.eye} marta bosildi (${S.eyeMv} ta yurishda).\n• Qaytadan urinish: ${S.retry} marta. Xato: ${S.c.mist}, qo‘pol xato: ${S.c.blun}.`+
+    (avg!=null?`\n• Oldingi ${prev.length} o‘yindagi o‘rtacha: ${avg}% → hozir ${pct}% (${pct-avg>=0?'+':''}${pct-avg}).`:'')}
+function renderGHist(){
+  const el=$('#gHist');let H=[];try{H=JSON.parse(localStorage.getItem('ace-guide-hist')||'[]')}catch(e){}
+  if(G.mode!=='guide'||!H.length){el.hidden=true;return}el.hidden=false;
+  const L=H.slice(-12),last=H.slice(-5).reverse();
+  el.innerHTML=`<h4>Yordamchi bilan o‘sishingiz</h4><div class="ghbar">${L.map(x=>`<i style="height:${Math.max(4,x.p)}%" title="${x.p}%"></i>`).join('')}</div>`+
+    last.map(x=>`<div class="gh-row"><span>${new Date(x.d).toLocaleDateString('uz')} · ${LEVELS[x.lv]?LEVELS[x.lv].n:''} · ${x.res===1?'G‘alaba':x.res===0?'Mag‘lubiyat':'Durang'}</span><span><b>${x.p}%</b> · ishora ${x.e}</span></div>`).join('')+
+    '<small style="color:var(--mut);display:block;margin-top:6px">% — yurishlaringizning qanchasi Stockfish’ning eng yaxshi 3 yurishiga to‘g‘ri kelgani.</small>'}
 
 function botMove(already){
   G.busy=true;render();
@@ -961,7 +1094,7 @@ function botMove(already){
     else if(m.c&&!already)say('Men donangizni oldim. Har bir donani himoyalashni unutmang.');
     prepTurn()},G.tc?120:already?250:450)}
 
-const canMove=()=>(G.phase==='learn'&&!!window.LEARN&&window.LEARN.canMove())||(G.phase==='online'&&!!window.FZ.on&&window.FZ.on.canMove())||(G.phase==='game'&&!G.over&&!G.busy&&G.st.t===G.me)||(G.phase==='puzzle'&&P.state==='play'&&G.st.t===G.me);
+const canMove=()=>(G.phase==='review'&&!!G.fix&&G.fix.state==='play')||(G.phase==='learn'&&!!window.LEARN&&window.LEARN.canMove())||(G.phase==='online'&&!!window.FZ.on&&window.FZ.on.canMove())||(G.phase==='game'&&!G.over&&!G.busy&&G.st.t===G.me)||(G.phase==='puzzle'&&P.state==='play'&&G.st.t===G.me);
 let drag=null;
 function tryMove(ms){
   G.sel=-1;
@@ -994,7 +1127,7 @@ addEventListener('pointercancel',()=>{if(drag){drag.gh.remove();drag=null;render
 
 $('#playBtn').onclick=startGame;
 $('#flipBtn').onclick=()=>{G.flip=!G.flip;render()};
-$('#hintBtn').onclick=async()=>{if(!canMove())return;let best=null;
+$('#hintBtn').onclick=async()=>{if(G.guide){eyePress();return}if(!canMove())return;let best=null;
   if(SF.ok){G.busy=true;say('Bir daqiqa, o‘ylab ko‘ryapman…');render();const st=G.st,r=await sfGo(toFen(st),{movetime:700,depth:16});G.busy=false;if(st!==G.st)return;if(r)best=fromUci(st,r.best)}
   if(!best){const r=think(G.st,3,0,1500);if(!r)return;best=r.best}
   const r={best};G.hint={f:r.best.f,t:r.best.t};G.sel=-1;say(`Maslahat: ${san(G.st,r.best,G.legal)} yurishini ko‘rib chiqing.`,'good');render()};
@@ -1092,14 +1225,15 @@ function renderReview(){
       mh+=`<div><button data-v="${k+1}" class="${G.view===k+1?'cur':''}">${c?`<span class="dot" style="background:${CLS[c][2]}">${CLS[c][1]}</span>`:'<span class="dot" style="background:#33436a"></span>'}${fig(R.sans[k])}</button></div>`}}
   $('#rmoves').innerHTML=mh;
   const cur=$('#rmoves .cur'),sc=$('#review');if(cur){const y=cur.offsetTop;if(y<sc.scrollTop||y>sc.scrollTop+sc.clientHeight-40)sc.scrollTop=y-sc.clientHeight/2}
-  const[txt,cl]=explain(R,G.view);say(txt,cl);
+  if(G.fix)say(G.fix.msg,G.fix.mc);else{const[txt,cl]=explain(R,G.view);say(txt,cl)}
+  renderFix(R,ready);
   const e=R.ev[G.view],p=wp(e);
   $('#ebI').style.height=(e?p:50)+'%';const tb=$('#ebT');tb.textContent=e?fmtEv(e).replace('+',''):'';
   tb.style.cssText=p>=50?'bottom:3px;color:#2a211a':'top:3px;color:#f4ede3';
   $('#ebar').style.transform=G.flip?'rotate(180deg)':'';tb.style.transform=G.flip?'rotate(180deg)':'';
   $('#rFirst').disabled=$('#rPrev').disabled=G.view===0;$('#rNext').disabled=$('#rLast').disabled=G.view===n}
 
-const goView=v=>{if(!G.rv)return;G.view=Math.max(0,Math.min(G.rv.moves.length,v));render()};
+const goView=v=>{if(!G.rv)return;if(G.fix)fixEnd(true);G.view=Math.max(0,Math.min(G.rv.moves.length,v));render()};
 $('#rFirst').onclick=()=>goView(0);$('#rPrev').onclick=()=>goView(G.view-1);
 $('#rNext').onclick=()=>goView(G.view+1);$('#rLast').onclick=()=>goView(1e9);
 $('#rNew').onclick=toSetup;
@@ -1107,6 +1241,51 @@ $('#rKey').onclick=()=>{const R=G.rv;if(!R)return;const n=R.moves.length;
   const isKey=j=>R.pos[j].t===G.me&&(R.cls[j]==='blun'||R.cls[j]==='mist'||R.cls[j]==='inac');
   for(let k=1;k<=n;k++){const j=(G.view+k-1)%n;if(isKey(j)){goView(j+1);return}}
   say('Sizda xato topilmadi — zo‘r o‘yin!','good')};
+
+/* ---- Tahlil: xatolarni o‘zingiz tuzating ---- */
+function fixList(R){const a=[];R.cls.forEach((c,j)=>{if(R.pos[j].t===G.me&&(c==='mist'||c==='blun'||c==='inac'))a.push(j)});return a}
+function renderFix(R,ready){
+  const el=$('#fixBox'),F=G.fix;
+  if(!F){const L=ready?fixList(R):[];el.hidden=!L.length;
+    if(L.length)el.innerHTML=`<button class="fixgo" data-f="start">🎯 Xatolarni o‘zingiz tuzating (${L.length} ta)</button>`;return}
+  el.hidden=false;const n=F.L.length;
+  let b='';
+  if(F.state==='play')b=`<button data-f="show">Javobni ko‘rsatish</button><button data-f="next">O‘tkazib yuborish</button><button data-f="end">Tugatish</button>`;
+  else if(F.state==='wait')b='';
+  else if(F.state==='done')b=F.k+1<n?`<button class="pri" data-f="next">Keyingi xato →</button><button data-f="end">Tugatish</button>`:`<button class="pri" data-f="next">Natijani ko‘rish</button>`;
+  else b=`<button class="pri" data-f="end">Tahlilga qaytish</button>`;
+  el.innerHTML=`<div class="fxh">Xatoni tuzatish · ${F.state==='end'?'natija':(F.k+1)+' / '+n}</div><div class="fxm ${F.mc}">${F.msg}</div><div class="fxb">${b}</div>`}
+function fixStart(){const R=G.rv;if(!R)return;const L=fixList(R);if(!L.length)return;
+  G.fix={L,k:0,ok:0,saveSt:G.st,saveLegal:G.legal,saveView:G.view};fixGo(0)}
+function fixGo(k){const F=G.fix,R=G.rv,j=F.L[k];F.k=k;F.tries=0;F.shown=false;F.state='play';F.arrow=null;F.mc='';
+  G.view=j;G.st=R.pos[j];G.legal=legal(G.st);G.sel=-1;
+  const num=Math.floor(j/2)+1+(R.pos[j].t==='w'?'.':'...');
+  F.msg=`O‘yinda bu pozitsiyada siz ${num} ${R.sans[j]} qilgansiz — bu ${CLS[R.cls[j]][0].toLowerCase()} edi. ${R.pos[j].t==='w'?'Oqlar':'Qoralar'} yuradi. Yaxshiroq yurishni o‘zingiz toping.`;
+  render()}
+async function fixMove(m){
+  const F=G.fix,R=G.rv,j=F.L[F.k],st=R.pos[j],u=uciOf(m),ms=san(st,m,legal(st));
+  F.state='wait';F.msg=`${ms} — Stockfish tekshiryapti…`;F.mc='';F.arrow={f:m.f,t:m.t,col:'#9ba6bd'};G.sel=-1;render();
+  const w=st.t==='w',nx=make(st,m);let evW,reply=null;
+  if(!legal(nx).length)evW=inCheck(nx)?{mate:w?1:-1}:{cp:0};
+  else{const a=await sfGo(toFen(nx),{movetime:600,depth:18});if(G.fix!==F)return;
+    const sg=nx.t==='w'?1:-1;evW=!a?{cp:0}:a.mate!==undefined?{mate:a.mate*sg}:{cp:a.cp*sg};reply=a&&a.best}
+  const isBest=R.an[j]&&u===R.an[j].best,loss=isBest?0:Math.max(0,w?wp(R.ev[j])-wp(evW):wp(evW)-wp(R.ev[j]));
+  const bestSan=R.an[j]&&R.an[j].best?sanU(st,R.an[j].best):'';
+  if(loss<5){if(!F.shown)F.ok++;F.state='done';F.mc='good';F.arrow={f:m.f,t:m.t,col:'#19b05a'};
+    F.msg=`To‘g‘ri! ${ms} — ${isBest?'Stockfish’ning eng yaxshi yurishi':loss<2?'a’lo yurish':'yaxshi yurish'}.`+(!isBest&&bestSan?` Stockfish’ning eng yaxshisi ${bestSan} edi.`:'')+(F.tries?` (${F.tries+1}-urinishda)`:'')}
+  else{F.tries++;F.state='play';F.mc='bad';F.arrow={f:m.f,t:m.t,col:'#e2412b'};
+    const rm=reply?fromUci(nx,reply):null;
+    F.msg=`${ms} ham yaxshi emas${reply?`: raqib ${sanU(nx,reply)} bilan javob beradi${rm&&rm.c?` va ${ACC[rm.c.toLowerCase()]} oladi`:''}`:''}. Yana urinib ko‘ring`+(F.tries>=2?' yoki “Javobni ko‘rsatish”ni bosing.':'.')}
+  render()}
+function fixShow(){const F=G.fix,R=G.rv,j=F.L[F.k],st=R.pos[j],an=R.an[j];if(!an||!an.best)return;
+  const bm=fromUci(st,an.best);F.shown=true;F.state='done';F.mc='';F.arrow={f:bm.f,t:bm.t,col:'#3fb7a8'};
+  F.msg=`Javob: ${sanU(st,an.best)}.`+(an.pv&&an.pv.length>1?` Eng yaxshi davom: ${pvSan(st,an.pv.slice(0,4))}.`:'')+' Strelkaga qarab, nega bu yurish kuchli ekanini o‘ylab ko‘ring.';render()}
+function fixNext(){const F=G.fix;if(F.k+1<F.L.length){fixGo(F.k+1);return}
+  F.state='end';F.arrow=null;F.mc=F.ok*2>=F.L.length?'good':'';
+  F.msg=`${F.L.length} ta xatodan ${F.ok} tasini o‘zingiz tuzatdingiz.`+(F.ok===F.L.length?' Ajoyib!':' Javobini ko‘rgan pozitsiyalaringizni keyingi o‘yinlarda eslab qoling.');render()}
+function fixEnd(silent){const F=G.fix;if(!F)return;G.fix=null;G.st=F.saveSt;G.legal=F.saveLegal;G.sel=-1;if(!silent){G.view=F.saveView;render()}}
+$('#fixBox').addEventListener('click',e=>{const b=e.target.closest('[data-f]');if(!b)return;const a=b.dataset.f;
+  if(a==='start')fixStart();else if(!G.fix)return;else if(a==='show')fixShow();else if(a==='next')fixNext();else if(a==='end')fixEnd()});
 $('#rmoves').addEventListener('click',e=>{const b=e.target.closest('button');if(b)goView(+b.dataset.v)});
 $('#graph').addEventListener('click',e=>{if(!G.rv)return;const r=e.currentTarget.getBoundingClientRect();goView(Math.round((e.clientX-r.left)/r.width*G.rv.moves.length))});
 addEventListener('keydown',e=>{if(G.phase!=='review')return;if(e.key==='ArrowLeft'){goView(G.view-1);e.preventDefault()}if(e.key==='ArrowRight'){goView(G.view+1);e.preventDefault()}});

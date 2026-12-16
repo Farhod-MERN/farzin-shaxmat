@@ -1,6 +1,6 @@
 // Ace Chess — service worker: saytni telefonga o'rnatish va internetsiz ishlatish uchun.
 // Yangi versiya chiqarganda VERSION raqamini oshiring.
-const VERSION = 'acechess-v4';
+const VERSION = 'acechess-v6';
 const CORE = [
   '/', '/online.js', '/learn.js', '/firebase-config.js', '/manifest.webmanifest',
   '/favicon.ico', '/icons/icon-192.png', '/icons/icon-512.png', '/icons/apple-touch-icon.png',
