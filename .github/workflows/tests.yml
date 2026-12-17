@@ -1,0 +1,23 @@
+name: Testlar
+on:
+  push:
+  pull_request:
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Kutubxonalarni o'rnatish
+        run: |
+          npm install --no-audit --no-fund
+          pip install playwright
+          python -m playwright install --with-deps chromium
+      - name: Testlarni ishga tushirish
+        run: python tests/run_all.py

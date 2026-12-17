@@ -9,7 +9,10 @@
     "games": {
       "$gid": {
         ".read": "auth != null",
-        ".write": "auth != null && ((!data.exists() && (newData.child('w/uid').val() === auth.uid || newData.child('b/uid').val() === auth.uid)) || data.child('w/uid').val() === auth.uid || data.child('b/uid').val() === auth.uid || (data.child('status').val() === 'waiting' && (newData.child('w/uid').val() === auth.uid || newData.child('b/uid').val() === auth.uid)))"
+        ".write": "auth != null && ((!data.exists() && (newData.child('w/uid').val() === auth.uid || newData.child('b/uid').val() === auth.uid)) || data.child('w/uid').val() === auth.uid || data.child('b/uid').val() === auth.uid || (data.child('status').val() === 'waiting' && (newData.child('w/uid').val() === auth.uid || newData.child('b/uid').val() === auth.uid)))",
+        "result": {
+          ".validate": "data.exists() ? (newData.child('why').val() === data.child('why').val() && newData.child('by').val() === data.child('by').val() && newData.child('win').val() === data.child('win').val()) : newData.child('by').val() === auth.uid"
+        }
       }
     },
     "status": {
@@ -24,6 +27,19 @@
         "$gid": {
           ".write": "auth != null && (auth.uid === $uid || (!data.exists() && newData.child('from').val() === auth.uid) || data.child('from').val() === auth.uid)"
         }
+      }
+    },
+    "live": {
+      "$gid": {
+        ".read": "auth != null",
+        ".write": "auth != null && (root.child('games').child($gid).child('w/uid').val() === auth.uid || root.child('games').child($gid).child('b/uid').val() === auth.uid)"
+      },
+      ".read": "auth != null"
+    },
+    "udaily": {
+      "$uid": {
+        ".read": "auth != null && auth.uid === $uid",
+        ".write": "auth != null && auth.uid === $uid"
       }
     }
   }

@@ -1,0 +1,16 @@
+const {verdict,elo}=require('../lib/verdict');
+const W={uid:'A'},B={uid:'B'};
+const T=(n,g,exp)=>{const r=verdict({w:W,b:B,status:'over',...g});console.log((JSON.stringify(r)===JSON.stringify(exp)?'OK ':'FAIL ')+n,JSON.stringify(r))};
+T('mate',{moves:'f2f3 e7e5 g2g4 d8h4',result:{win:'b',why:'Shoh-mot',by:'B'}},{sw:0});
+T('fake mate',{moves:'e2e4 e7e5',result:{win:'w',why:'Shoh-mot',by:'A'}},{invalid:'mot emas'});
+T('resign ok',{moves:'e2e4 e7e5',result:{win:'w',why:'X taslim bo‘ldi',by:'B'}},{sw:1});
+T('resign fake',{moves:'e2e4 e7e5',result:{win:'w',why:'X taslim bo‘ldi',by:'A'}},{invalid:'taslimni yutgan tomon yozgan'});
+T('illegal',{moves:'e2e5 e7e5',result:{win:'w',why:'Shoh-mot'}},{invalid:'noqonuniy yurish: e2e5'});
+T('timeout',{moves:'e2e4 e7e5 g1f3',clock:{w:100,b:0},result:{win:'w',why:'Vaqt tugadi',by:'A'}},{sw:1});
+T('timeout fake',{moves:'e2e4 e7e5',clock:{w:100,b:5000},result:{win:'w',why:'Vaqt tugadi',by:'A'}},{invalid:'vaqt tugamagan'});
+T('left',{moves:'e2e4 e7e5',pres:{b:{on:false}},result:{win:'w',why:'Raqib o‘yinni tark etdi',by:'A'}},{sw:1});
+T('left fake',{moves:'e2e4 e7e5',pres:{b:{on:true}},result:{win:'w',why:'Raqib o‘yinni tark etdi',by:'A'}},{invalid:'raqib chiqib ketmagan'});
+T('draw agree',{moves:'e2e4 e7e5',result:{win:null,why:'Kelishuv bo‘yicha durang'}},{sw:0.5});
+T('fake pat',{moves:'e2e4 e7e5',result:{win:null,why:'pat — yurish qolmadi'}},{invalid:'pat emas'});
+T('short',{moves:'e2e4',result:{win:'w',why:'X taslim bo‘ldi',by:'B'}},{abort:true});
+console.log(elo(1200,1200,1),elo(1200,1200,0),elo(1500,1200,1));

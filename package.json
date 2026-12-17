@@ -1,0 +1,10 @@
+{
+  "name": "acechess",
+  "private": true,
+  "description": "Ace Chess — onlayn shaxmat. Statik sayt + /api server funksiyalari (Vercel).",
+  "engines": { "node": ">=18" },
+  "dependencies": {
+    "chess.js": "^1.0.0",
+    "firebase-admin": "^12.7.0"
+  }
+}
