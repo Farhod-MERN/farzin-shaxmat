@@ -493,6 +493,7 @@ addEventListener('pagehide',saveGame);
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden')saveGame()});
 
 function startGame(custom){
+  if(!custom||typeof custom!=='object'||!custom.fen)custom=null; // tugma bosilganda bu yerga hodisa (event) keladi
   snd(false);G.custom=custom||null;G.pre=null;G.psel=-1;
   G.gid++;G.st=fromFen(custom?custom.fen:START);G.f0=custom?custom.fen:START;G.hist=[];G.sans=[];G.moves=[];G.keys={};G.keys[key(G.st)]=1;G.last=null;G.over=null;G.sel=-1;G.hint=null;G.busy=false;
   G.me=custom?G.st.t:G.pick==='r'?(Math.random()<.5?'w':'b'):G.pick;G.flip=G.me==='b';G.guide=!custom&&G.mode==='guide';G.map=null;G.eye=0;G.pend=null;G.gs=G.guide?newGs():null;
