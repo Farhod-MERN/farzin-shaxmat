@@ -39,6 +39,10 @@ module.exports = async (req, res) => {
     } else {
       await reply(chat, `Assalomu alaykum${from.first_name ? ', ' + from.first_name : ''}! ♟\nAce Chess — o‘zbek tilidagi shaxmat: Stockfish bilan o‘ynang, yordamchi bilan o‘rganing, masala yeching va do‘stlaringiz bilan onlayn bellashing.\nBoshlash uchun pastdagi tugmani bosing.`, '/');
     }
-  } catch (e) { console.error(e); }
+  } catch (e) {
+    console.error(e);
+    // Foydalanuvchi javobsiz qolmasin
+    try { await tg('sendMessage', { chat_id: chat, text: '⚠️ Hozircha bajarib bo‘lmadi (server sozlamasida xato). Birozdan keyin qayta urinib ko‘ring.' }); } catch (x) {}
+  }
   res.status(200).json({ ok: true });
 };

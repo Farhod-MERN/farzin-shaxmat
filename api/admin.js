@@ -1,9 +1,9 @@
 // Moderatsiya: shikoyatlar, xatolar, o'yinchini bloklash (faqat ADMIN_UIDS ro'yxatidagilar uchun)
-const { admin, app, caller, body, fail, err, isAdmin } = require('../lib/admin');
+const { admin, app, caller, body, fail, err, isAdmin, initError } = require('../lib/admin');
 
 module.exports = async (req, res) => {
   if (req.method !== 'POST') return res.status(405).json({ error: 'POST kerak' });
-  if (!app()) return res.status(500).json({ error: 'config' });
+  if (!app()) return res.status(500).json({ error: 'config', why: initError() });
   try {
     const uid = await caller(req);
     const b = body(req), fs = admin.firestore();

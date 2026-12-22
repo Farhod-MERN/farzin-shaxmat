@@ -1,5 +1,5 @@
 // Do'stlar turniri (doiraviy tizim): yaratish, qo'shilish, boshlash, o'yinni juftlikka bog'lash
-const { admin, app, caller, body, fail, err } = require('../lib/admin');
+const { admin, app, caller, body, fail, err, initError } = require('../lib/admin');
 
 function roundRobin(ids) {
   const a = ids.slice(); if (a.length % 2) a.push(null);
@@ -19,7 +19,7 @@ function roundRobin(ids) {
 
 module.exports = async (req, res) => {
   if (req.method !== 'POST') return res.status(405).json({ error: 'POST kerak' });
-  if (!app()) return res.status(500).json({ error: 'config' });
+  if (!app()) return res.status(500).json({ error: 'config', why: initError() });
   try {
     const uid = await caller(req);
     const b = body(req), fs = admin.firestore(), ts = admin.firestore.FieldValue.serverTimestamp();

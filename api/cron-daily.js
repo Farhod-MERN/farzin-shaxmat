@@ -1,9 +1,9 @@
 // Har kuni bir marta (Vercel Cron): kunlik masala eslatmasi
-const { admin, app, push } = require('../lib/admin');
+const { admin, app, push, initError } = require('../lib/admin');
 module.exports = async (req, res) => {
   // Faqat Vercel Cron chaqira oladi (CRON_SECRET o'rnatilgan bo'lishi shart)
   if (!process.env.CRON_SECRET || req.headers.authorization !== `Bearer ${process.env.CRON_SECRET}`) return res.status(401).end();
-  if (!app()) return res.status(500).json({ error: 'config' });
+  if (!app()) return res.status(500).json({ error: 'config', why: initError() });
   try {
     const fs = admin.firestore();
     const s = await fs.collection('users').where('remind', '==', true).limit(1000).get();

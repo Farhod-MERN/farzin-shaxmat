@@ -1,11 +1,11 @@
 // Onlayn o'yin tugagach reytingni hisoblaydigan server funksiyasi (Vercel).
 // Muhit o'zgaruvchilari: FIREBASE_SERVICE_ACCOUNT (JSON), FIREBASE_DATABASE_URL
-const { admin, app, caller, body, cat, fail, err } = require('../lib/admin');
+const { admin, app, caller, body, cat, fail, err, initError } = require('../lib/admin');
 const { verdict, elo } = require('../lib/verdict');
 
 module.exports = async (req, res) => {
   if (req.method !== 'POST') return res.status(405).json({ error: 'POST kerak' });
-  if (!app()) return res.status(500).json({ error: 'config' });
+  if (!app()) return res.status(500).json({ error: 'config', why: initError() });
   try {
     const uid = await caller(req);
     const gid = String(body(req).gid || '');

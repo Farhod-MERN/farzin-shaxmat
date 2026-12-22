@@ -1,6 +1,6 @@
 // Ace Chess — service worker: saytni telefonga o'rnatish va internetsiz ishlatish uchun.
 // Yangi versiya chiqarganda VERSION raqamini oshiring.
-const VERSION = 'acechess-v12';
+const VERSION = 'acechess-v13';
 // Katta fayllar (Stockfish, masalalar, figuralar) alohida keshda turadi — sayt yangilanganda qayta yuklanmaydi
 const HEAVY_CACHE = 'acechess-heavy-1';
 const EXT_CACHE = 'acechess-ext-1';

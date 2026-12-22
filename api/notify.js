@@ -1,9 +1,9 @@
 // Bildirishnoma: kunlik o'yinda raqib yurganda yoki o'yinga taklif kelganda
-const { admin, app, caller, body, fail, err, push } = require('../lib/admin');
+const { admin, app, caller, body, fail, err, push, initError } = require('../lib/admin');
 
 module.exports = async (req, res) => {
   if (req.method !== 'POST') return res.status(405).json({ error: 'POST kerak' });
-  if (!app()) return res.status(500).json({ error: 'config' });
+  if (!app()) return res.status(500).json({ error: 'config', why: initError() });
   try {
     const uid = await caller(req);
     const b = body(req), gid = String(b.gid || ''), kind = b.kind;

@@ -42,7 +42,7 @@ async function boot() {
     tgInfo();
     sdk.auth.onAuthStateChanged(O.auth, async u => {
       O.user = u; O.prof = null; O.hist = []; O.friends = []; stopInbox(); stopFriendWatch();
-      O.isAdmin = undefined; O.adm = null; O.tgLink = null; O.tgLinkLoaded = false;
+      O.isAdmin = undefined; O.adm = null; O.tgLink = null; O.tgLinkLoaded = false; O.tgPend = null; O.sMsg = null;
       if (u) await loadProfile();
       if (u && O.prof && O.prof.banned) { O.prof = null; O.authErr = 'Bu hisob qoidabuzarlik uchun bloklangan.'; await O.sdk.auth.signOut(O.auth); return; }
       if (u && O.prof) { if (O.dbOn) { setStatus(); watchInbox(); } loadFriends(); syncPull(); }
@@ -472,7 +472,7 @@ async function finalize(gid, g) {
       const tok = await O.user.getIdToken();
       const r = await fetch('/api/finish', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + tok }, body: JSON.stringify({ gid }) });
       j = await r.json().catch(() => ({}));
-      if (!r.ok) throw new Error(j.error === 'config' ? 'reyting serveri hali sozlanmagan' : (j.error || 'server ' + r.status));
+      if (!r.ok) throw new Error(j.error === 'config' ? 'reyting serveri sozlanmagan' + (j.why ? ' (' + j.why + ')' : '') : (j.error || 'server ' + r.status));
     }
     await loadProfile();
     O.dcat = j.cat;
@@ -1042,7 +1042,7 @@ async function api(name, data) {
   const tok = await O.user.getIdToken();
   const r = await fetch('/api/' + name, { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + tok }, body: JSON.stringify(data) });
   const j = await r.json().catch(() => ({}));
-  if (!r.ok) throw new Error(j.error === 'config' ? 'server hali sozlanmagan' : (j.error || 'server ' + r.status));
+  if (!r.ok) throw new Error(j.error === 'config' ? 'server sozlanmagan' + (j.why ? ' (' + j.why + ')' : '') : (j.error || 'server xatosi ' + r.status));
   return j;
 }
 function notify(kind, data) { if (window.__FB_MOCK__ || !O.user) return; api('notify', { kind, ...data }).catch(() => {}); }
@@ -1247,7 +1247,7 @@ async function tgSignIn() {
     else {
       const r = await fetch('/api/tg', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ a: 'auth', initData }) });
       j = await r.json().catch(() => ({}));
-      if (!r.ok) throw new Error(j.error === 'config' ? 'server hali sozlanmagan' : (j.error || 'server ' + r.status));
+      if (!r.ok) throw new Error(j.error === 'config' ? 'server sozlanmagan' + (j.why ? ' (' + j.why + ')' : '') : (j.error || 'server ' + r.status));
     }
     if (j.bot) O.tgBot = j.bot;
     if (j.start && T.startParam == null) T.startParam = j.start;
@@ -1269,31 +1269,59 @@ function tgShare(link, text) {
 
 /* ---------- Profil sozlamalari: eslatma, Telegram, bildirishnoma, bulut ---------- */
 function settingsHtml() {
-  const p = O.prof, tl = O.tgLink;
-  return `<div class="psec"><h2>Sozlamalar</h2>
+  const p = O.prof, tl = O.tgLink, m = O.sMsg, L = O.tgPend;
+  return `<div class="psec" id="sBox"><h2>Sozlamalar</h2>
     <label class="gchk"><input type="checkbox" id="sRemind" ${p.remind ? 'checked' : ''}> Har kuni kunlik masala haqida eslatish</label>
     ${!pushOn() && !(window.TG && window.TG.inTg) ? `<button class="bigbtn sec" id="sPush">🔔 Brauzer bildirishnomalarini yoqish</button>` : ''}
     ${O.tgBot && !(window.TG && window.TG.inTg) ? (tl && tl.linked ? `<p class="pnote">✅ Telegram bog‘langan${tl.username ? ': @' + esc(tl.username) : ''}. Xabarlar Telegram’ga keladi.</p>`
-      : `<button class="bigbtn tgbtn" id="sTg">${TGSVG}Telegram’ga bog‘lash</button><p class="pnote">Bog‘lasangiz, takliflar va eslatmalar Telegram’ga keladi, Telegram ichida ham shu hisob bilan o‘ynaysiz.</p>`) : ''}
+      : L ? `<div class="smsg ok"><b>1.</b> Pastdagi tugma bilan botni oching. <b>2.</b> Telegram’da <b>Start</b> (yoki «Запустить») ni bosing. <b>3.</b> Shu sahifaga qayting — o‘zi tekshiradi.</div>
+        <a class="bigbtn tgbtn" id="sTgOpen" href="${esc(L.url)}" target="_blank" rel="noopener">${TGSVG}Botni ochish</a>
+        <button class="bigbtn sec" id="sTgCheck">Tekshirish</button>`
+      : `<button class="bigbtn tgbtn" id="sTg"${O.sBusy ? ' disabled' : ''}>${O.sBusy ? '<span class="spin"></span>Kuting…' : TGSVG + 'Telegram’ga bog‘lash'}</button><p class="pnote">Bog‘lasangiz, takliflar va eslatmalar Telegram’ga keladi, Telegram ichida ham shu hisob bilan o‘ynaysiz.</p>`) : ''}
+    ${m ? `<div class="smsg ${m.c}">${esc(m.t)}</div>` : ''}
     <p class="pnote">☁ O‘yinlar arxivi, xatolarim, darslar va sozlamalar hisobingizda saqlanadi${O.syncAt ? ` (oxirgi sinxronlash: ${new Date(O.syncAt).toLocaleTimeString('uz', { hour: '2-digit', minute: '2-digit' })})` : ''}.</p></div>`;
 }
+// Profil sahifasida murabbiy oynasi ko'rinmaydi — xabarni shu bo'limning o'zida ko'rsatamiz
+function sMsg(t, c) { O.sMsg = t ? { t, c: c || '' } : null; if (G.phase === 'profile' && !O.adm) renderProfile(); }
 function bindSettings(el) {
   const q = id => el.querySelector(id);
   if (q('#sRemind')) q('#sRemind').onchange = async e => {
     const on = e.target.checked; O.prof.remind = on;
-    if (on && window.TG && window.TG.inTg && window.TG.requestWrite) window.TG.requestWrite(ok => { if (!ok) FZ.say('Eslatma Telegram’ga kelishi uchun botga xabar yuborishga ruxsat bering.', 'bad'); });
-    try { const { fs } = O.sdk; await fs.updateDoc(fs.doc(O.fs, 'users', O.user.uid), { remind: on }); FZ.say(on ? 'Har kuni eslatma keladi' + (pushOn() || (O.tgLink && O.tgLink.linked) || (window.TG && window.TG.inTg) ? '.' : ' — buning uchun bildirishnomani yoqing yoki Telegram’ni bog‘lang.') : 'Eslatma o‘chirildi.', 'good'); }
-    catch (x) { FZ.say('Saqlab bo‘lmadi: ' + (x.code || x.message), 'bad'); }
+    if (on && window.TG && window.TG.inTg && window.TG.requestWrite) window.TG.requestWrite(ok => { if (!ok) sMsg('Eslatma Telegram’ga kelishi uchun botga xabar yuborishga ruxsat bering.', 'err'); });
+    try { const { fs } = O.sdk; await fs.updateDoc(fs.doc(O.fs, 'users', O.user.uid), { remind: on }); sMsg(on ? 'Har kuni eslatma keladi' + (pushOn() || (O.tgLink && O.tgLink.linked) || (window.TG && window.TG.inTg) ? '.' : ' — buning uchun bildirishnomani yoqing yoki Telegram’ni bog‘lang.') : 'Eslatma o‘chirildi.', 'ok'); }
+    catch (x) { sMsg('Saqlab bo‘lmadi: ' + (x.code || x.message), 'err'); }
   };
   if (q('#sPush')) q('#sPush').onclick = enablePush;
-  if (q('#sTg')) q('#sTg').onclick = async () => {
-    try { const j = await api('tg', { a: 'link' }); window.open(j.url, '_blank', 'noopener'); FZ.say('Telegram ochildi: “Start” tugmasini bosing. Keyin bu sahifaga qayting.', 'good'); setTimeout(tgStatus, 15000); }
-    catch (x) { FZ.say('Bog‘lab bo‘lmadi: ' + x.message, 'bad'); }
-  };
+  if (q('#sTg')) q('#sTg').onclick = tgLinkStart;
+  if (q('#sTgCheck')) q('#sTgCheck').onclick = () => tgStatus(true);
+  if (q('#sTgOpen')) q('#sTgOpen').onclick = () => { setTimeout(() => tgStatus(), 8000); };
   if (!O.tgLinkLoaded && O.tgBot) { O.tgLinkLoaded = true; tgStatus(); }
   if (O.isAdmin === undefined) whoami();
 }
-async function tgStatus() { try { O.tgLink = await api('tg', { a: 'status' }); if (G.phase === 'profile') renderProfile(); } catch (e) {} }
+async function tgLinkStart() {
+  O.sBusy = true; O.sMsg = null; renderProfile();
+  try {
+    const j = await api('tg', { a: 'link' });
+    O.tgPend = { url: j.url, until: Date.now() + 15 * 60000 };
+    const w = window.open(j.url, '_blank'); // brauzer to'sib qo'ysa ham, pastda "Botni ochish" havolasi bor
+    O.sMsg = null; tgPoll();
+    if (!w) sMsg('Brauzer yangi oynani ochmadi — «Botni ochish» tugmasini bosing.', 'ok');
+  } catch (x) {
+    O.sMsg = { c: 'err', t: 'Bog‘lab bo‘lmadi: ' + x.message + (/server|sozlan|500|FIREBASE/i.test(x.message) ? '. Tekshirish uchun brauzerda oching: ' + location.origin + '/api/tg?a=health' : '') };
+  }
+  O.sBusy = false; if (G.phase === 'profile' && !O.adm) renderProfile();
+}
+// Foydalanuvchi botda Start bosgach, bog'langanini o'zimiz tekshirib turamiz
+function tgPoll() { clearTimeout(O.tgPollT); if (!O.tgPend || Date.now() > O.tgPend.until) return; O.tgPollT = setTimeout(async () => { await tgStatus(); if (O.tgPend) tgPoll(); }, 5000); }
+async function tgStatus(manual) {
+  try {
+    O.tgLink = await api('tg', { a: 'status' });
+    if (O.tgLink && O.tgLink.linked) { O.tgPend = null; clearTimeout(O.tgPollT); O.sMsg = { c: 'ok', t: '✅ Telegram muvaffaqiyatli bog‘landi!' }; }
+    else if (manual) O.sMsg = { c: 'err', t: 'Hali bog‘lanmagan. Telegram’da botni ochib, Start ni bosganingizga ishonch hosil qiling. Bot javob bermasa, 7-qadamdagi setup havolasini qayta oching.' };
+    if (G.phase === 'profile' && !O.adm) renderProfile();
+  } catch (e) { if (manual) sMsg('Tekshirib bo‘lmadi: ' + e.message, 'err'); }
+}
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && O.tgPend && O.user) tgStatus(); });
 async function whoami() {
   O.isAdmin = false;
   try { const j = await api('admin', { action: 'whoami' }); O.isAdmin = !!j.admin; if (O.isAdmin && G.phase === 'profile') renderProfile(); } catch (e) {}

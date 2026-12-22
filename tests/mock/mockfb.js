@@ -99,7 +99,7 @@ window.__API__ = async (name, d, uid) => {
     if (d.a === 'info') return { bot: window.__TG_BOT__ || '' };
     if (d.a === 'auth') return { token: 'mock-token', start: '', name: 'Test', username: 'tg_tester', bot: window.__TG_BOT__ || 'AceTestBot' };
     if (d.a === 'status') return { linked: !!window.__TG_LINKED__, username: window.__TG_LINKED__ ? 'linked_user' : '' };
-    if (d.a === 'link') return { url: 'https://t.me/AceTestBot?start=link_abc' };
+    if (d.a === 'link') { if (window.__TG_LINK_FAIL__) throw new Error(window.__TG_LINK_FAIL__); return { url: 'https://t.me/AceTestBot?start=link_abc' }; }
   }
   if (name === 'admin') {
     if (d.action === 'whoami') return { admin: !!window.__ADMIN__ };

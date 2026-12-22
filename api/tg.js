@@ -1,6 +1,6 @@
 // Telegram: Mini App orqali kirish, hisobni bog'lash, bot ma'lumoti, bir martalik sozlash
 const crypto = require('crypto');
-const { admin, app, caller, body, fail, err } = require('../lib/admin');
+const { admin, app, caller, body, fail, err, initError, health } = require('../lib/admin');
 const { tg, verifyInitData, botUsername, SITE, TOKEN } = require('../lib/tg');
 
 module.exports = async (req, res) => {
@@ -10,6 +10,19 @@ module.exports = async (req, res) => {
     if (a === 'info') {
       res.setHeader('Cache-Control', 's-maxage=3600');
       return res.json({ bot: TOKEN() ? await botUsername().catch(() => '') : '' });
+    }
+    // Sozlamalarni tekshirish: https://acechess.vercel.app/api/tg?a=health
+    if (a === 'health') {
+      res.setHeader('Cache-Control', 'no-store');
+      const out = { ...(await health()) };
+      out.telegramToken = !!TOKEN(); out.bot = '';
+      if (TOKEN()) {
+        try { out.bot = await botUsername(); } catch (e) { out.bot = 'XATO: ' + e.message; }
+        try { const w = await tg('getWebhookInfo'); out.webhook = w.url ? (w.url.endsWith('/api/tg-bot') ? 'ok' : w.url) : 'o‘rnatilmagan (setup havolasini oching)'; if (w.last_error_message) out.webhookError = w.last_error_message; } catch (e) { out.webhook = 'XATO: ' + e.message; }
+      }
+      out.webhookSecret = !!process.env.TG_WEBHOOK_SECRET; out.cronSecret = !!process.env.CRON_SECRET;
+      out.admins = (process.env.ADMIN_UIDS || '').split(',').filter(x => x.trim()).length;
+      return res.json(out);
     }
     if (a === 'setup') {
       const secret = process.env.TG_WEBHOOK_SECRET || '';
@@ -28,7 +41,7 @@ module.exports = async (req, res) => {
       out.bot = await botUsername();
       return res.json({ ok: true, ...out });
     }
-    if (!app()) return res.status(500).json({ error: 'config' });
+    if (!app()) return res.status(500).json({ error: 'config', why: initError() });
     const fs = admin.firestore();
     if (a === 'auth') {
       const v = verifyInitData(String(b.initData || ''));
