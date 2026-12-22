@@ -383,3 +383,81 @@ body{padding-bottom:calc(84px + env(safe-area-inset-bottom))}
 .tcs button{min-height:48px}
 }
 @media(max-width:360px){.logo b{display:none}.clk{font-size:19px;min-width:80px}}
+
+/* ---- Telegram, sozlamalar, moderatsiya ---- */
+.tgbtn{display:flex;align-items:center;justify-content:center;gap:10px;background:#2aa3e0!important;color:#fff!important}
+.tgbtn svg{width:22px;height:22px;flex:none}
+.gbtn svg[fill="currentColor"]{color:#2aa3e0}
+.uidline code{font-size:12px;background:var(--p2);padding:2px 6px;border-radius:5px;user-select:all;overflow-wrap:anywhere}
+.acard{background:var(--p2);border-radius:10px;padding:10px 12px;margin:8px 0}
+.acard .acard{background:#2b3b5e;margin:8px 0 0}
+.arow{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;font-weight:800;font-size:14px}
+.arow span{color:var(--mut)}
+.abtns{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
+.abtns button{background:#33436a;border-radius:8px;padding:6px 10px;font-weight:800;font-size:13px;min-height:34px}
+.abtns button:first-child{background:#8a3324}
+em.ban{font-style:normal;background:#8a3324;color:#fff;border-radius:6px;padding:1px 7px;margin-right:6px;font-size:12px}
+details.acard summary{cursor:pointer;font-weight:800;font-size:14px;overflow-wrap:anywhere}
+details.acard pre{white-space:pre-wrap;font-size:11px;color:var(--mut);margin:8px 0 0;max-height:240px;overflow:auto}
+html.tg #instBtn,html.tg #ibar,html.tg .ibar{display:none!important}
+html.tg body{overscroll-behavior:none}
+/* ---- Masala mavzulari ---- */
+.gseg.ptabs{grid-template-columns:repeat(4,minmax(0,1fr))}
+.gseg.ptabs button{font-size:12.5px;padding:0 2px}
+.thg{margin:12px 2px 6px;font-size:14px;font-weight:900;color:var(--mut);text-transform:uppercase;letter-spacing:.04em}
+.thgrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+.thgrid button{background:var(--p2);border-radius:9px;padding:9px 10px;text-align:left;min-height:54px;border:2px solid transparent}
+.thgrid button.on{border-color:var(--tq)}
+.thgrid b{display:block;font-size:14px;font-weight:900;line-height:1.2}
+.thgrid small{display:block;color:var(--mut);font-weight:700;font-size:12px;margin-top:2px}
+.thgrid em{font-style:normal;color:var(--tq)}
+.thw{display:grid;grid-template-columns:1fr auto;gap:2px 10px;width:100%;background:var(--p2);border-radius:9px;padding:10px 12px;margin-top:8px;text-align:left}
+.thw b{font-size:15px;font-weight:900}.thw span{grid-row:2;color:#ef7a62;font-weight:800;font-size:13px}
+.thw i{grid-row:1/3;grid-column:2;align-self:center;font-style:normal;font-weight:900;color:var(--tq);font-size:13px}
+/* ---- Import ---- */
+.isite{margin:4px 0 6px}
+.tprog2{height:8px;border-radius:4px;background:var(--p2);overflow:hidden;margin:8px 0 2px}
+.tprog2 i{display:block;height:100%;background:var(--acc);border-radius:4px;transition:width .3s}
+.tbig[disabled]{opacity:.55}
+/* ---- O‘sishim ---- */
+.gstats .pstat small{display:block;color:var(--mut);font-weight:700;font-size:12px;margin-top:3px;line-height:1.35}
+.gstats em{font-style:normal;font-weight:900}.gstats em.up{color:#53c556}.gstats em.dn{color:#ef7a62}.gstats b.due{color:var(--tq);font-size:inherit}
+.gsub{color:var(--mut);font-weight:700;font-size:13px;margin:0 0 8px;display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.kdot{display:inline-block;width:9px;height:9px;border-radius:50%;background:#7f8aa3}
+.kline{display:inline-block;width:16px;height:2px;border-radius:1px;background:#b8921f;margin-left:8px}
+.gkey i{display:inline-block;width:12px;height:8px;border-radius:4px;margin-left:6px}
+.gch{position:relative;outline:none;margin:4px 0;touch-action:pan-y}
+.gch:focus-visible{box-shadow:0 0 0 2px var(--tq);border-radius:6px}
+.gch svg{display:block;max-width:100%;overflow:visible}
+.gch .gt,.gcol .gt{fill:#9ba6bd;font:700 11px Nunito,system-ui,sans-serif;font-variant-numeric:tabular-nums}
+.gch .gv,.gcol .gv{fill:var(--ink);font:900 12px Nunito,system-ui,sans-serif}
+.gcol .gn{fill:var(--ink);font:800 12px Nunito,system-ui,sans-serif}
+.gtip{position:absolute;top:4px;background:#0c1421;border:1px solid #33436a;border-radius:8px;padding:6px 9px;font-size:12px;font-weight:700;pointer-events:none;max-width:230px;z-index:3;box-shadow:0 6px 18px rgba(0,0,0,.35)}
+.gtip b{font-size:15px;font-weight:900;margin-right:4px}.gtip small{display:block;color:var(--mut);font-weight:700;margin-top:2px}
+.gtip hr{border:0;border-top:1px solid #26355a;margin:5px 0}
+.gcol{display:flex;justify-content:center;margin:4px 0}
+.gtab{margin-top:8px}.gtab summary{cursor:pointer;color:var(--mut);font-weight:800;font-size:13px}
+.gtw{overflow-x:auto;margin-top:6px}
+.gtab table{width:100%;border-collapse:collapse;font-size:13px;font-weight:700}
+.gtab th{color:var(--mut);text-align:left;font-weight:800;padding:5px 6px;border-bottom:1px solid #33436a}
+.gtab td{padding:5px 6px;border-bottom:1px solid #26355a;font-variant-numeric:tabular-nums}
+.gtip2{display:flex;gap:10px;align-items:center;background:var(--p2);border-radius:10px;padding:10px 12px;margin-top:8px}
+.gtip2 p{flex:1;margin:0;font-weight:700;font-size:14px;line-height:1.4}
+.gtip2 button{flex:none;background:var(--tq);color:#17120a;font-weight:900;border-radius:8px;padding:0 12px;min-height:40px;font-size:13px}
+.gops{display:grid;gap:10px}
+.gop b{display:block;font-size:15px;font-weight:900}.gop small{display:block;color:var(--mut);font-weight:700;font-size:12.5px;margin:2px 0 5px}
+.gseg2{display:flex;gap:2px;height:8px}.gseg2 i{display:block;height:100%;border-radius:4px;min-width:4px}
+.hbars{display:grid;gap:4px}
+.hb{display:grid;grid-template-columns:minmax(110px,34%) 1fr 46px;align-items:center;gap:10px;width:100%;text-align:left;padding:6px 4px;border-radius:8px}
+.hb:hover,.hb:focus-visible{background:var(--p2)}
+.hbn{font-weight:800;font-size:13.5px;line-height:1.2}.hbn small{display:block;color:var(--mut);font-weight:700;font-size:11.5px}
+.hbt{height:10px;background:#22304d;border-radius:0 5px 5px 0}.hbt i{display:block;height:100%;background:#b8921f;border-radius:0 4px 4px 0}
+.hb b{font-weight:900;font-size:14px;text-align:right;font-variant-numeric:tabular-nums}
+@media(max-width:600px){.gtip2{flex-direction:column;align-items:stretch}.hb{grid-template-columns:minmax(96px,38%) 1fr 42px}}
+/* ---- Natijani ulashish ---- */
+.rshare{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;min-height:42px;border-radius:9px;background:var(--p2);font-weight:900;font-size:14px;margin:0 0 10px}
+.rshare svg{width:18px;height:18px}.rshare[disabled]{opacity:.5}
+.shcard{width:min(100%,420px);padding:18px}.shcard h2{font-size:24px}
+.shcard img{display:block;width:100%;max-height:58vh;object-fit:contain;border-radius:10px;margin:8px 0;background:#0f1829}
+.shcard .btns{flex-wrap:wrap}.shcard .btns a,.shcard .btns button{flex:1 1 30%;padding:12px 8px;border-radius:9px;font-weight:900;background:var(--p2);text-decoration:none;color:var(--ink);font-size:14px;min-width:110px}
+.shcard .btns a.pri{background:var(--acc);color:var(--on-acc)}

@@ -13,4 +13,17 @@ T('left fake',{moves:'e2e4 e7e5',pres:{b:{on:true}},result:{win:'w',why:'Raqib o
 T('draw agree',{moves:'e2e4 e7e5',result:{win:null,why:'Kelishuv bo‘yicha durang'}},{sw:0.5});
 T('fake pat',{moves:'e2e4 e7e5',result:{win:null,why:'pat — yurish qolmadi'}},{invalid:'pat emas'});
 T('short',{moves:'e2e4',result:{win:'w',why:'X taslim bo‘ldi',by:'B'}},{abort:true});
+const N0=1_700_000_000_000;
+T('yangi: vaqt tugadi (rost)',{moves:'e2e4 e7e5 g1f3',turn:'b',clock:{w:100000,b:60000},lastAt:N0,result:{win:'w',why:'Vaqt tugadi',by:'A'}},{sw:1});
+const vNew=(g,now)=>verdict({w:W,b:B,status:'over',...g},now);
+const r1=vNew({moves:'e2e4 e7e5 g1f3',turn:'b',clock:{w:100000,b:60000},lastAt:N0,result:{win:'w',why:'Vaqt tugadi',by:'A'}},N0+61000);
+console.log((JSON.stringify(r1)==='{"sw":1}'?'OK ':'FAIL ')+'yangi vaqt (61 s)',JSON.stringify(r1));
+const r2=vNew({moves:'e2e4 e7e5 g1f3',turn:'b',clock:{w:100000,b:60000},lastAt:N0,result:{win:'w',why:'Vaqt tugadi',by:'A'}},N0+10000);
+console.log((r2.invalid?'OK ':'FAIL ')+'yangi vaqt (10 s, soxta)',JSON.stringify(r2));
+const r3=vNew({moves:'e2e4 e7e5',turn:'w',pres:{b:{on:false,at:N0}},result:{win:'w',why:'Raqib o‘yinni tark etdi',by:'A'}},N0+5000);
+console.log((r3.invalid?'OK ':'FAIL ')+'yangi tark etdi (5 s)',JSON.stringify(r3));
+const r4=vNew({moves:'e2e4 e7e5',turn:'w',draw:'b',result:{win:null,why:'Kelishuv bo‘yicha durang',by:'A'}},N0);
+console.log((JSON.stringify(r4)==='{"sw":0.5}'?'OK ':'FAIL ')+'durang (raqib taklifi)',JSON.stringify(r4));
+const r5=vNew({moves:'e2e4 e7e5',turn:'w',draw:'w',result:{win:null,why:'Kelishuv bo‘yicha durang',by:'A'}},N0);
+console.log((r5.invalid?'OK ':'FAIL ')+'durang (o‘z taklifini qabul)',JSON.stringify(r5));
 console.log(elo(1200,1200,1),elo(1200,1200,0),elo(1500,1200,1));

@@ -9,9 +9,10 @@ service cloud.firestore {
         && request.resource.data.nick is string
         && request.resource.data.nick.matches('^[A-Za-z0-9_]{3,16}$')
         && request.resource.data.rating == 1200
-        && request.resource.data.w == 0 && request.resource.data.l == 0 && request.resource.data.d == 0;
+        && request.resource.data.w == 0 && request.resource.data.l == 0 && request.resource.data.d == 0
+        && request.resource.data.keys().hasOnly(['nick', 'rating', 'w', 'l', 'd', 'created']);
       allow update: if request.auth != null && request.auth.uid == uid
-        && !request.resource.data.diff(resource.data).affectedKeys().hasAny(['rating', 'rt', 'w', 'l', 'd', 'created'])
+        && !request.resource.data.diff(resource.data).affectedKeys().hasAny(['rating', 'rt', 'w', 'l', 'd', 'created', 'banned'])
         && (request.resource.data.nick == resource.data.nick
             || (request.resource.data.nick.matches('^[A-Za-z0-9_]{3,16}$')
                 && getAfter(/databases/$(database)/documents/nicks/$(request.resource.data.nick.lower())).data.uid == uid))
@@ -24,7 +25,10 @@ service cloud.firestore {
             || (request.resource.data.rush is number && request.resource.data.rush >= 0 && request.resource.data.rush <= 120))
         && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['dstreak'])
             || (request.resource.data.dstreak is number && request.resource.data.dstreak >= 0
-                && request.resource.data.dstreak <= resource.data.get('dstreak', 0) + 1));
+                && request.resource.data.dstreak <= 3660))
+        // Kunlik eslatma: faqat ha/yo'q
+        && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['remind'])
+            || request.resource.data.remind is bool);
 
       // O'ynalgan onlayn o'yinlar tarixi — faqat server yozadi
       match /games/{gid} {
@@ -40,6 +44,15 @@ service cloud.firestore {
       }
       match /push/{tid} {
         allow read, write: if request.auth != null && request.auth.uid == uid;
+      }
+      // Bulutda saqlangan mahalliy ma'lumotlar (arxiv, xatolarim, darslar, sozlamalar) — faqat egasi
+      match /sync/{key} {
+        allow read, delete: if request.auth != null && request.auth.uid == uid;
+        allow write: if request.auth != null && request.auth.uid == uid
+          && key.matches('^[a-z-]{2,20}$')
+          && request.resource.data.keys().hasOnly(['v', 'u'])
+          && request.resource.data.v is string && request.resource.data.v.size() <= 900000
+          && request.resource.data.u is number;
       }
       // Ishtirok etayotgan turnirlar ro'yxati — server yozadi
       match /tours/{tid} {

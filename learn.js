@@ -332,6 +332,8 @@
   }
   const canMove = () => G.phase === 'learn' && L.view === 'lesson' && L.state === 'play' && G.st.t === 'w';
 
-  window.LEARN = { open, mark, arrows, panel, canMove, move, MODULES, ALL };
+  // Bulutdan yangi ma'lumot kelganda darslar holatini qayta o'qish
+  function reload() { try { prog = JSON.parse(localStorage.getItem('ace-learn') || '{}'); } catch (e) {} if (G.phase === 'learn' && typeof panel === 'function') FZ.render(); }
+  window.LEARN = { open, mark, arrows, panel, canMove, move, MODULES, ALL, reload };
   if (location.hash === '#organish') open();
 })();

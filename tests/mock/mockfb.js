@@ -37,6 +37,7 @@
     signInWithPopup: async () => { user = window.__MOCK_USER__; localStorage.setItem('mockSigned','1'); cbs.forEach(c => c(user)); return { user }; },
     signOut: async () => { user = null; localStorage.removeItem('mockSigned'); cbs.forEach(c => c(user)); },
     GoogleAuthProvider: class {},
+    signInWithCustomToken: async (_, token) => { user = window.__MOCK_TG_USER__ || window.__MOCK_USER__; localStorage.setItem('mockSigned','1'); cbs.forEach(c => c(user)); return { user }; },
   };
   const P = segs => 'fs/' + segs.join('/');
   const docSnap = (v, id) => ({ id, exists: () => v != null, data: () => clone(v) });
@@ -62,6 +63,7 @@
     updateDoc: async (d, v) => { const cur = JSON.parse(await window.__dbGet(d.path)) || {}; await window.__dbSet(d.path, JSON.stringify({ ...cur, ...v })); },
     query: (c, ...m) => ({ c, m }), orderBy: (f, dir) => ({ t: 'o', f, dir }), limit: n => ({ t: 'l', n }),
     getDocs: async q => {
+      if (!q.c) q = { c: q, m: [] };
       const all = JSON.parse(await window.__dbGet(q.c.path)) || {};
       let docs = Object.entries(all).map(([id, v]) => docSnap(v, id));
       for (const m of q.m) { if (m.t === 'o') docs.sort((a, b) => (m.dir === 'desc' ? -1 : 1) * (a.data()[m.f] - b.data()[m.f])); if (m.t === 'l') docs = docs.slice(0, m.n); }
@@ -92,6 +94,20 @@ window.__FINISH__ = async (gid, uid) => {
 };
 window.__API__ = async (name, d, uid) => {
   const G = k => window.__dbGet(k).then(JSON.parse), S = (k, v) => window.__dbSet(k, JSON.stringify(v));
+  (window.__API_CALLS__ = window.__API_CALLS__ || []).push([name, d]);
+  if (name === 'tg') {
+    if (d.a === 'info') return { bot: window.__TG_BOT__ || '' };
+    if (d.a === 'auth') return { token: 'mock-token', start: '', name: 'Test', username: 'tg_tester', bot: window.__TG_BOT__ || 'AceTestBot' };
+    if (d.a === 'status') return { linked: !!window.__TG_LINKED__, username: window.__TG_LINKED__ ? 'linked_user' : '' };
+    if (d.a === 'link') return { url: 'https://t.me/AceTestBot?start=link_abc' };
+  }
+  if (name === 'admin') {
+    if (d.action === 'whoami') return { admin: !!window.__ADMIN__ };
+    if (d.action === 'reports') return { list: window.__REPORTS__ || [] };
+    if (d.action === 'errors') return { list: window.__ERRORS__ || [] };
+    if (d.action === 'user') return { user: (window.__REPORTS__ || []).map(r => r.user).find(u => u.nick.toLowerCase() === String(d.nick).toLowerCase()) || null };
+    return { ok: true };
+  }
   if (name !== 'tour') return {};
   const me = await G('fs/users/' + uid);
   if (d.action === 'create') { const tid = 'tour' + Math.random().toString(36).slice(2, 8); await S('fs/tournaments/' + tid, { name: d.name || 'T', owner: uid, tc: d.tc, players: [{ uid, nick: me.nick }], status: 'open', pairs: [] }); await S(`fs/users/${uid}/tours/${tid}`, { name: d.name || 'T', at: Date.now() }); return { tid }; }

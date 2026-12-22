@@ -80,6 +80,9 @@
 
   /* ================= Holat ================= */
   const T = { tab: 'mist', sig: '', arrows: [], marks: {}, msg: '', mc: '' };
+  const IMP = Object.assign({ site: 'chesscom', user: '', done: {} }, ld('ace-imp', {}));
+  const I = { list: null, busy: false, err: '', batch: null };
+  const saveImp = () => sv('ace-imp', { site: IMP.site, user: IMP.user, done: Object.fromEntries(Object.entries(IMP.done).slice(-300)) });
   let MIST = ld('ace-mist', []);
   const OPR = ld('ace-open', {});      // debyut liniyalari: {id:li -> marta}
   const ENDR = ld('ace-end', {});      // endshpil: {id: {ok, n}}
@@ -109,13 +112,13 @@
   }
 
   /* ================= Panel ================= */
-  const TABS = [['mist', 'Xatolarim'], ['open', 'Debyutlar'], ['end', 'Endshpil'], ['board', 'Tahlil taxtasi'], ['arch', 'Arxiv']];
+  const TABS = [['mist', 'Xatolarim'], ['open', 'Debyutlar'], ['end', 'Endshpil'], ['board', 'Tahlil taxtasi'], ['imp', 'Import'], ['arch', 'Arxiv']];
   function panel() {
     const el = $('#train'), ctl = $('#tctl');
     let h = '', c = '';
     if (!T.run) {
       h = `<div class="ttabs">${TABS.map(([k, n]) => `<button data-tab="${k}" class="${T.tab === k ? 'on' : ''}">${n}${k === 'mist' && dueList().length ? ` <i>${dueList().length}</i>` : ''}</button>`).join('')}</div>`;
-      h += ({ mist: listMist, open: listOpen, end: listEnd, board: listBoard, arch: listArch })[T.tab]();
+      h += ({ mist: listMist, open: listOpen, end: listEnd, board: listBoard, imp: listImp, arch: listArch })[T.tab]();
     } else h = runPanel(), c = runCtl();
     if (h + '|' + c !== T.sig) { T.sig = h + '|' + c; el.innerHTML = h; ctl.innerHTML = c; ctl.hidden = !c; const ta = $('#tPgn'); if (ta) ta.value = T.pgn || ''; }
   }
@@ -155,6 +158,112 @@
         <span class="tbtn2"><button data-arch="${A.length - 1 - i}">Tahlil</button><button data-pgn="${A.length - 1 - i}">PGN</button></span></div>`; }).join('')}</div>`;
   }
 
+  /* ================= Import: chess.com va lichess o'yinlari ================= */
+  const SITEN = { chesscom: 'chess.com', lichess: 'lichess' };
+  function listImp() {
+    let h = `<div class="tcard"><h3>O‘yinlarni import qilish</h3><p>chess.com yoki lichess’dagi oxirgi o‘yinlaringizni yuklab, Stockfish bilan tahlil qiling. Xatolaringiz “Xatolarim”ga, aniqligingiz “O‘sishim” sahifasiga qo‘shiladi.</p>
+      <div class="gseg g2 isite">${Object.keys(SITEN).map(k => `<button data-isite="${k}" class="${IMP.site === k ? 'on' : ''}">${SITEN[k]}</button>`).join('')}</div>
+      <div class="link"><input id="iUser" class="inp" maxlength="40" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="${IMP.site === 'lichess' ? 'lichess’dagi nikingiz' : 'chess.com’dagi nikingiz'}" value="${esc(I.typed != null ? I.typed : IMP.user)}"><button data-a="iload"${I.busy ? ' disabled' : ''}>${I.busy ? '<span class="spin"></span>' : 'Yuklash'}</button></div>
+      ${I.err ? `<p class="terr">${esc(I.err)}</p>` : ''}</div>`;
+    const B = I.batch;
+    if (B) h += `<div class="tcard"><h3>${B.over ? 'Tahlil tugadi' : 'Tez tahlil qilinmoqda…'}</h3><p>${B.i}/${B.q.length} o‘yin${B.over ? '' : ` · joriy o‘yin ${B.pct}%`} · topilgan xatolar: <b>${B.mist}</b></p>
+      <div class="tprog2"><i style="width:${Math.round(((B.i + (B.over ? 0 : B.pct / 100)) / B.q.length) * 100)}%"></i></div>
+      ${B.over ? `<div class="tbtns"><button class="pri" data-a="imist">Xatolarimni takrorlash</button><button data-a="igrow">O‘sishimni ko‘rish</button></div>` : `<div class="tbtns"><button data-a="istop">To‘xtatish</button></div>`}</div>`;
+    if (I.list) {
+      const todo = I.list.filter(g => !IMP.done[g.id]).length;
+      h += I.list.length ? `${!B || B.over ? `<button class="tbig" data-a="ibatch"${todo ? '' : ' disabled'}>${todo ? `Yangi ${Math.min(todo, 10)} ta o‘yinni tez tahlil qilish` : 'Hammasi tahlil qilingan ✓'}</button>` : ''}
+        <div class="tlist">${I.list.map((g, i) => {
+          const me = meOf(g), opp = me === 'w' ? g.black : g.white, or = me === 'w' ? g.br : g.wr, r = resOf(g, me);
+          return `<div class="trow arch"><span><b class="r${r}">${r === 'w' ? 'G‘alaba' : r === 'l' ? 'Mag‘lubiyat' : 'Durang'}</b> · <bdi translate="no">${esc(opp)}</bdi>${or ? ` (${or})` : ''}<small>${g.at ? new Date(g.at).toLocaleDateString('uz') : ''} · ${me === 'w' ? 'oqlar' : 'qoralar'} bilan${g.tc ? ' · ' + esc(g.tc) : ''}${IMP.done[g.id] ? ' · tahlil qilingan ✓' : ''}</small></span>
+            <span class="tbtn2"><button data-imp="${i}">Tahlil</button></span></div>`; }).join('')}</div>`
+        : '<div class="tcard"><p class="tnote">Bu nikda oxirgi oylarda oddiy shaxmat o‘yini topilmadi.</p></div>';
+    }
+    return h;
+  }
+  const meOf = g => (String(g.black || '').toLowerCase() === IMP.user.toLowerCase() ? 'b' : 'w');
+  const resOf = (g, me) => (g.res === '1/2-1/2' ? 'd' : (g.res === '1-0') === (me === 'w') ? 'w' : 'l');
+  async function fetchGames(site, user) {
+    if (window.__IMPORT__) return window.__IMPORT__(site, user);
+    let r = null;
+    try { r = await fetch(`/api/import?site=${site}&user=${encodeURIComponent(user)}`); } catch (e) { r = null; }
+    if (r && (r.headers.get('content-type') || '').includes('json')) {
+      const j = await r.json().catch(() => ({}));
+      if (r.ok) return j.games || [];
+      if (r.status < 500) throw new Error(j.error || 'xato ' + r.status);
+    }
+    return direct(site, user); // server bo'lmasa yoki ishlamasa — to'g'ridan-to'g'ri brauzerdan
+  }
+  async function direct(site, user) {
+    const RES = (w, b) => (w === 'win' ? '1-0' : b === 'win' ? '0-1' : '1/2-1/2'), out = [];
+    if (site === 'lichess') {
+      const r = await fetch(`https://lichess.org/api/games/user/${encodeURIComponent(user)}?max=25&pgnInJson=true&clocks=false&evals=false&opening=false`, { headers: { Accept: 'application/x-ndjson' } });
+      if (r.status === 404) throw new Error('lichess’da bunday o‘yinchi topilmadi');
+      if (!r.ok) throw new Error('lichess javob bermadi (' + r.status + ')');
+      for (const l of (await r.text()).split('\n')) {
+        let g; try { g = JSON.parse(l); } catch (e) { continue; }
+        if (g.variant !== 'standard' || !g.pgn) continue;
+        const pw = g.players.white || {}, pb = g.players.black || {};
+        out.push({ id: 'https://lichess.org/' + g.id, pgn: g.pgn, white: (pw.user && pw.user.name) || 'Stockfish', black: (pb.user && pb.user.name) || 'Stockfish', wr: pw.rating, br: pb.rating,
+          res: g.winner === 'white' ? '1-0' : g.winner === 'black' ? '0-1' : '1/2-1/2', at: g.createdAt || 0, tc: g.speed || '' });
+      }
+      return out.slice(0, 20);
+    }
+    const a = await fetch(`https://api.chess.com/pub/player/${user.toLowerCase()}/games/archives`);
+    if (a.status === 404) throw new Error('chess.com’da bunday o‘yinchi topilmadi');
+    if (!a.ok) throw new Error('chess.com javob bermadi (' + a.status + ')');
+    for (const url of ((await a.json()).archives || []).slice(-3).reverse()) {
+      const r = await fetch(url); if (!r.ok) continue;
+      for (const g of ((await r.json()).games || []).slice().reverse()) {
+        if (g.rules !== 'chess' || !g.pgn) continue;
+        out.push({ id: g.url, pgn: g.pgn, white: g.white.username, black: g.black.username, wr: g.white.rating, br: g.black.rating, res: RES(g.white.result, g.black.result), at: (g.end_time || 0) * 1000, tc: g.time_class || '' });
+      }
+      if (out.length >= 20) break;
+    }
+    return out.slice(0, 20);
+  }
+  async function iLoad() {
+    const u = (($('#iUser') && $('#iUser').value) || '').trim();
+    if (!/^[A-Za-z0-9_-]{2,40}$/.test(u)) { I.err = 'Nikni to‘g‘ri yozing (lotin harflari, raqamlar, _ yoki -).'; T.sig = ''; FZ.render(); return; }
+    IMP.user = u; I.typed = null; saveImp(); I.busy = true; I.err = ''; I.list = null; T.sig = ''; FZ.render();
+    try { I.list = await fetchGames(IMP.site, u); FZ.say(I.list.length ? `${I.list.length} ta o‘yin topildi. Birini tanlab tahlil qiling yoki hammasini tez tahlil qiling.` : 'O‘yin topilmadi.', I.list.length ? 'good' : ''); }
+    catch (e) { I.err = (e && e.message) || 'Yuklab bo‘lmadi. Internet aloqasini tekshiring.'; }
+    I.busy = false; T.sig = ''; FZ.render();
+  }
+  function iGame(g) {
+    const p = parsePgn(g.pgn), me = meOf(g), res = resOf(g, me), opp = me === 'w' ? g.black : g.white, at = g.at || Date.now();
+    const A = ld('ace-arch', []);
+    if (!A.some(e => e.k === 'import' && e.d === at)) FZ.archAdd({ d: at, k: 'import', t: `${opp} (${SITEN[IMP.site]})`, me, res, why: 'Import', f0: p.f0, mv: p.mv });
+    return { p, me, res, at };
+  }
+  function iOne(i) {
+    const g = I.list && I.list[i]; if (!g) return;
+    try { const { p, me, res, at } = iGame(g); IMP.done[g.id] = 1; saveImp(); reviewMoves(p.f0, p.mv, me, false, { k: 'import', res, at }); }
+    catch (e) { I.err = e.message; T.sig = ''; FZ.render(); }
+  }
+  async function iBatch() {
+    if (!I.list || (I.batch && !I.batch.over)) return;
+    const q = I.list.filter(g => !IMP.done[g.id]).slice(0, 10); if (!q.length) return;
+    const B = I.batch = { q, i: 0, pct: 0, mist: 0, over: false, stop: false };
+    FZ.say('Stockfish o‘yinlaringizni tez rejimda tekshiryapti. Bu bir necha daqiqa davom etadi — boshqa bo‘limga o‘tsangiz, to‘xtaydi.');
+    T.sig = ''; FZ.render();
+    const alive = () => I.batch === B && !B.stop && G.phase === 'train' && T.tab === 'imp' && !T.run;
+    for (; B.i < q.length; B.i++) {
+      if (!alive()) break;
+      const g = q[B.i]; let info;
+      try { info = iGame(g); } catch (e) { IMP.done[g.id] = 1; continue; }
+      B.pct = 0; T.sig = ''; FZ.render();
+      const R = await FZ.analyzeGame(info.p.f0, info.p.mv, { movetime: 150, depth: 12, alive, onStep: k => { const n = Math.round(k / Math.max(1, info.p.mv.length) * 100); if (n !== B.pct) { B.pct = n; if (alive()) { T.sig = ''; FZ.render(); } } } });
+      if (!R) break;
+      R.meta = { k: 'import', res: info.res, at: info.at };
+      B.mist += collect(R, info.me, true);
+      FZ.recordAcc(R, info.me, R.meta);
+      IMP.done[g.id] = 1; saveImp();
+    }
+    B.over = true; if (I.batch === B) { T.sig = ''; FZ.render(); }
+    if (B.i >= q.length) FZ.say(`Tayyor! ${q.length} ta o‘yin tahlil qilindi, ${B.mist} ta yangi xato “Xatolarim”ga qo‘shildi.`, 'good');
+    else if (G.phase === 'train') FZ.say('Tahlil to‘xtatildi. Qolgan o‘yinlarni keyinroq davom ettirishingiz mumkin.');
+  }
+
   /* ================= Ishlayotgan mashq paneli ================= */
   function runPanel() {
     const R = T.run;
@@ -180,16 +289,17 @@
   const fmtEv = (v, t) => { const w = t === 'w' ? v : -v; if (Math.abs(w) >= 50000) return (w > 0 ? '+M' : '-M') + (100000 - Math.abs(w)); return (w > 0 ? '+' : '') + (w / 100).toFixed(2); };
 
   /* ================= Xatolarim ================= */
-  function collect(R, me) {
+  function collect(R, me, quiet) {
     let add = 0;
     for (let j = 0; j < R.cls.length; j++) {
       const c = R.cls[j];
       if (!(c === 'mist' || c === 'blun') || R.pos[j].t !== me || !R.an[j] || !R.an[j].best) continue;
       const fen = FZ.toFen(R.pos[j]), id = fen.split(' ').slice(0, 4).join(' ');
       if (MIST.some(e => e.id === id)) continue;
-      MIST.push({ id, fen, best: R.an[j].best, ev: R.ev[j], played: R.sans[j], cls: c, due: Date.now(), n: 0, at: Date.now() }); add++;
+      MIST.push({ id, fen, best: R.an[j].best, ev: R.ev[j], played: R.sans[j], cls: c, due: Date.now(), n: 0, at: Date.now(), u: Date.now(), ph: FZ.phaseOf(R.pos[j], j), src: (R.meta && R.meta.k) || '' }); add++;
     }
-    if (add) { saveMist(); FZ.say(`Tahlil tayyor. ${add} ta xatoingiz “Mashg‘ulot → Xatolarim” bo‘limiga qo‘shildi.`, ''); }
+    if (add) { saveMist(); if (!quiet) FZ.say(`Tahlil tayyor. ${add} ta xatoingiz “Mashg‘ulot → Xatolarim” bo‘limiga qo‘shildi.`, ''); }
+    return add;
   }
   function mStart() {
     const q = dueList().map(e => e.id);
@@ -223,7 +333,7 @@
     }
     if (ok) {
       if (!R.tries) R.ok++;
-      e.n = R.tries ? 0 : e.n + 1; e.due = Date.now() + (R.tries ? DAY : [1, 3, 7, 21, 60][Math.min(e.n - 1, 4)] * DAY); saveMist();
+      e.n = R.tries ? 0 : e.n + 1; e.due = Date.now() + (R.tries ? DAY : [1, 3, 7, 21, 60][Math.min(e.n - 1, 4)] * DAY); e.u = Date.now(); saveMist();
       R.state = 'done'; T.mc = 'good'; T.arrows = [{ f: m.f, t: m.t, col: '#19b05a', w: .19, op: .9 }];
       T.msg = `To‘g‘ri! <b>${esc(ms)}</b>.` + (u !== e.best ? ` Stockfish’ning eng yaxshisi ${esc(FZ.sanU(st, e.best))} edi.` : '') + ` Keyingi takrorlash: ${R.tries ? 'ertaga' : [1, 3, 7, 21, 60][Math.min(e.n - 1, 4)] + ' kundan keyin'}.`;
       G.st = st; FZ.render(); return;
@@ -234,7 +344,7 @@
   }
   function mShow() {
     const R = T.run, e = R.e, m = FZ.fromUci(G.st, e.best);
-    e.n = 0; e.due = Date.now() + DAY; saveMist();
+    e.n = 0; e.due = Date.now() + DAY; e.u = Date.now(); saveMist();
     R.state = 'done'; R.tries++; T.mc = ''; T.arrows = m ? [{ f: m.f, t: m.t, col: '#3fb7a8', w: .19, op: .9 }] : [];
     T.msg = `Javob: <b>${esc(FZ.sanU(G.st, e.best))}</b>. Strelkaga qarab, nega bu yurish kuchli ekanini o‘ylab ko‘ring. Bu pozitsiya ertaga yana so‘raladi.`;
     FZ.render();
@@ -345,7 +455,7 @@
     if (!mv.length) throw new Error('PGN ichida yurish topilmadi.');
     return { f0, mv, tags };
   }
-  function reviewMoves(f0, mv, me, fromOnline) {
+  function reviewMoves(f0, mv, me, fromOnline, meta) {
     let st = FZ.fromFen(f0); const hist = [], sans = [], moves = [], keys = {}; keys[FZ.key(st)] = 1; let last = null;
     for (const u of mv) {
       const m = FZ.fromUci(st, u); if (!m) break;
@@ -354,7 +464,7 @@
     }
     T.run = null;
     G.hist = hist; G.sans = sans; G.moves = moves; G.st = st; G.last = last; G.keys = keys; G.me = me || 'w'; G.flip = G.me === 'b'; G.over = null; G.fromOnline = !!fromOnline;
-    FZ.startReview();
+    FZ.startReview(meta || { k: fromOnline ? 'online' : 'arch' });
   }
   function toPgn(e) {
     let st = FZ.fromFen(e.f0); const out = []; let n = +(e.f0.split(' ')[5] || 1);
@@ -362,7 +472,8 @@
       if (st.t === 'w') out.push(n + '.'); else if (i === 0) out.push(n + '...');
       out.push(s.replace(/[\uFE0E]/g, '')); if (st.t === 'b') n++; st = FZ.make(st, m); });
     const res = e.res === 'd' ? '1/2-1/2' : (e.res === 'w') === (e.me === 'w') ? '1-0' : '0-1';
-    const hdr = `[Event "Ace Chess"]\n[Site "acechess.vercel.app"]\n[Date "${new Date(e.d).toISOString().slice(0, 10).replace(/-/g, '.')}"]\n[White "${e.me === 'w' ? 'Siz' : e.t}"]\n[Black "${e.me === 'b' ? 'Siz' : e.t}"]\n[Result "${res}"]\n` + (e.f0 !== START ? `[SetUp "1"]\n[FEN "${e.f0}"]\n` : '');
+    const x9 = /[A-Ha-h]/.test(e.f0.split(' ')[2] || '');
+    const hdr = `[Event "Ace Chess"]\n[Site "acechess.vercel.app"]\n[Date "${new Date(e.d).toISOString().slice(0, 10).replace(/-/g, '.')}"]\n[White "${e.me === 'w' ? 'Siz' : e.t}"]\n[Black "${e.me === 'b' ? 'Siz' : e.t}"]\n[Result "${res}"]\n` + (x9 ? '[Variant "Chess960"]\n' : '') + (e.f0 !== START ? `[SetUp "1"]\n[FEN "${e.f0}"]\n` : '');
     return hdr + '\n' + out.join(' ') + ' ' + res;
   }
   async function copy(txt, what) {
@@ -372,20 +483,27 @@
 
   /* ================= Hodisalar ================= */
   document.addEventListener('click', ev => {
-    const el = ev.target.closest('#train [data-tab],#train [data-a],#tctl [data-a],#train [data-open],#train [data-end],#train [data-arch],#train [data-pgn]');
+    const el = ev.target.closest('#train [data-tab],#train [data-a],#tctl [data-a],#train [data-open],#train [data-end],#train [data-arch],#train [data-pgn],#train [data-isite],#train [data-imp]');
     if (!el) return;
     const d = el.dataset;
     if (d.tab) { T.tab = d.tab; T.err = ''; open(); return; }
+    if (d.isite) { if (IMP.site !== d.isite) { IMP.site = d.isite; I.list = null; I.err = ''; saveImp(); } T.sig = ''; FZ.render(); return; }
+    if (d.imp != null) { iOne(+d.imp); return; }
     if (d.open) { oStart(d.open); return; }
     if (d.end) { eStart(d.end); return; }
-    if (d.arch != null) { const e = ld('ace-arch', [])[+d.arch]; if (e) reviewMoves(e.f0, e.mv, e.me, e.k === 'online'); return; }
+    if (d.arch != null) { const e = ld('ace-arch', [])[+d.arch]; if (e) reviewMoves(e.f0, e.mv, e.me, e.k === 'online', { k: e.k, res: e.res, at: e.d }); return; }
     if (d.pgn != null) { const e = ld('ace-arch', [])[+d.pgn]; if (e) copy(toPgn(e), 'PGN'); return; }
     const a = d.a, R = T.run;
     if (a === 'back') { if (R && R.kind === 'board' && FZ.SF.w && R.busy) FZ.SF.w.postMessage('stop'); T.run = null; open(); return; }
     if (a === 'mstart') return mStart();
+    if (a === 'iload') return iLoad();
+    if (a === 'ibatch') return iBatch();
+    if (a === 'istop') { if (I.batch) I.batch.stop = true; return; }
+    if (a === 'imist') { I.batch = null; T.tab = 'mist'; open(); return; }
+    if (a === 'igrow') { I.batch = null; if (window.GROW) window.GROW.open(); return; }
     if (a === 'mnext') return mNext();
     if (a === 'mshow' && R && R.state === 'play') return mShow();
-    if (a === 'mskip' && R) { const e = R.e; e.due = Date.now() + DAY; saveMist(); return mNext(); }
+    if (a === 'mskip' && R) { const e = R.e; e.due = Date.now() + DAY; e.u = Date.now(); saveMist(); return mNext(); }
     if (a === 'ohint' && R) return oHint();
     if (a === 'orep' && R) return oStart(R.o.id, R.li);
     if (a === 'onext' && R) return oStart(R.o.id, (R.li + 1) % R.o.lines.length);
@@ -414,9 +532,19 @@
     if (a === 'bplay') { if (FZ.SF.w && R.busy) FZ.SF.w.postMessage('stop'); const fen = FZ.toFen(G.st); T.run = null; FZ.startGame({ id: 'free', fen, title: 'Erkin pozitsiya', goal: 'win', intro: 'Bu pozitsiyadan Stockfish’ga qarshi o‘ynaysiz. Omad!' }); }
   });
   document.addEventListener('input', e => { if (e.target.id === 'tPgn') T.pgn = e.target.value; });
+  document.addEventListener('keydown', e => { if (e.target.id === 'iUser' && e.key === 'Enter') iLoad(); });
+  document.addEventListener('input', e => { if (e.target.id === 'iUser') I.typed = e.target.value; });
+  // Bulutdan yangi ma'lumot kelganda xotiradagi holatni yangilash
+  function reload() {
+    MIST = ld('ace-mist', []);
+    for (const k of Object.keys(OPR)) delete OPR[k]; Object.assign(OPR, ld('ace-open', {}));
+    for (const k of Object.keys(ENDR)) delete ENDR[k]; Object.assign(ENDR, ld('ace-end', {}));
+    Object.assign(IMP, { site: 'chesscom', user: '', done: {} }, ld('ace-imp', {}));
+    T.sig = ''; if (G.phase === 'train' && !T.run) FZ.render();
+  }
 
   window.TRAIN = {
-    open, panel, who, collect, endResult, openingName, OPENINGS, ENDGAMES, parsePgn, toPgn,
+    open, panel, who, collect, endResult, openingName, OPENINGS, ENDGAMES, parsePgn, toPgn, reload, reviewMoves, dueCount: () => dueList().length, mistAll: () => MIST,
     canMove: () => !!T.run && ((T.run.kind === 'board') || (T.run.kind === 'mist' && T.run.state === 'play') || (T.run.kind === 'open' && T.run.state === 'play' && G.st.t === T.run.o.c)),
     move: m => { const R = T.run; if (!R) return; if (R.kind === 'board') bMove(m); else if (R.kind === 'mist') mMove(m); else if (R.kind === 'open') oMove(m); },
     arrows: () => T.arrows || [],

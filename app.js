@@ -5,7 +5,7 @@ const $=s=>document.querySelector(s);
 /* ---- Ko‘rinish: taxta va figura mavzulari ---- */
 const BTHEMES=[['classic','Klassik'],['green','Yashil'],['blue','Ko‘k'],['ace','Ace'],['wood','Yog‘och'],['walnut','Yong‘oq'],['marble','Marmar'],['purple','Binafsha'],['coral','Marjon'],['ice','Muz'],['night','Tungi']];
 const PSETS=[['cburnett','Klassik'],['merida','Merida'],['chessnut','Chessnut'],['fantasy','Fantaziya'],['celtic','Kelt'],['spatial','Hajmli'],['papercut','Qog‘oz'],['rhosgfx','O‘yinchoq'],['kiwen-suwi','Minimal']];
-let VIS={bt:'classic',ps:'cburnett',snd:true,co:true,pre:true};
+let VIS={bt:'classic',ps:'cburnett',snd:true,co:true,pre:true,anim:true};
 try{Object.assign(VIS,JSON.parse(localStorage.getItem('ace-vis')||'{}'))}catch(e){}
 const psUrl=(set,c,p)=>`/pieces/${set}/${c}${p.toUpperCase()}.svg`;
 function applyVis(){const r=document.documentElement;
@@ -20,7 +20,7 @@ function renderVis(){
   document.getElementById('visPrev').innerHTML=P.map((p,i)=>`<div class="sq ${(i+(i>5?1:0))%2?'d':'l'}"><span class="pc ${p}"></span></div>`).join('');
   document.getElementById('visBt').innerHTML=BTHEMES.map(([k,n])=>`<button class="vopt${VIS.bt===k?' on':''}" data-bt="${k}"><span class="vsw" data-th="${k}"><span class="sq l"></span><span class="sq d"></span><span class="sq d"></span><span class="sq l"></span></span>${n}</button>`).join('');
   document.getElementById('visPs').innerHTML=PSETS.map(([k,n])=>`<button class="vopt${VIS.ps===k?' on':''}" data-ps="${k}"><span class="vpc"><i style="background-image:url(${psUrl(k,'w','n')})"></i><i style="background-image:url(${psUrl(k,'b','k')})"></i></span>${n}</button>`).join('');
-  document.getElementById('visSnd').checked=VIS.snd;document.getElementById('visCo').checked=VIS.co;document.getElementById('visPre').checked=VIS.pre!==false;for(const b of document.querySelectorAll('#visLang [data-lang]'))b.classList.toggle('on',b.dataset.lang===(window.ACE_LANG||'uz'))}
+  document.getElementById('visSnd').checked=VIS.snd;document.getElementById('visCo').checked=VIS.co;document.getElementById('visPre').checked=VIS.pre!==false;document.getElementById('visAnim').checked=VIS.anim!==false;for(const b of document.querySelectorAll('#visLang [data-lang]'))b.classList.toggle('on',b.dataset.lang===(window.ACE_LANG||'uz'))}
 applyVis();
 const GL={k:'♚',q:'♛',r:'♜',b:'♝',n:'♞',p:'♟'};
 const g=k=>GL[k]+'︎';
@@ -37,7 +37,7 @@ q:[-20,-10,-10,-5,-5,-10,-10,-20,-10,0,0,0,0,0,0,-10,-10,0,5,5,5,5,0,-10,-5,0,5,
 k:[-30,-40,-40,-50,-50,-40,-40,-30,-30,-40,-40,-50,-50,-40,-40,-30,-30,-40,-40,-50,-50,-40,-40,-30,-30,-40,-40,-50,-50,-40,-40,-30,-20,-30,-30,-40,-40,-30,-30,-20,-10,-20,-20,-20,-20,-20,-20,-10,20,20,0,0,0,0,20,20,20,30,10,0,0,10,30,20],
 ke:[-50,-40,-30,-20,-20,-30,-40,-50,-30,-20,-10,0,0,-10,-20,-30,-30,-10,20,30,30,20,-10,-30,-30,-10,30,40,40,30,-10,-30,-30,-10,30,40,40,30,-10,-30,-30,-10,20,30,30,20,-10,-30,-30,-30,0,0,0,0,-30,-30,-50,-30,-30,-30,-30,-30,-30,-50]};
 const START='rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR';
-function fromFen(f){const b=[];for(const ch of f){if(ch==='/')continue;if(/\d/.test(ch))for(let i=0;i<+ch;i++)b.push(null);else b.push(ch)}return{b,t:'w',c:{K:1,Q:1,k:1,q:1},ep:-1,hm:0,fm:1}}
+function fromFen(f){if(typeof f==='string'&&/\s/.test(f.trim()))return parseFen(f.trim());const b=[];for(const ch of f){if(ch==='/')continue;if(/\d/.test(ch))for(let i=0;i<+ch;i++)b.push(null);else b.push(ch)}return{b,t:'w',c:{K:1,Q:1,k:1,q:1},ep:-1,hm:0,fm:1}}
 const ND=[[-2,-1],[-2,1],[-1,-2],[-1,2],[1,-2],[1,2],[2,-1],[2,1]];
 const KD=[[-1,-1],[-1,0],[-1,1],[0,-1],[0,1],[1,-1],[1,0],[1,1]];
 const RD=[[-1,0],[1,0],[0,-1],[0,1]],BD=[[-1,-1],[-1,1],[1,-1],[1,1]],QD=RD.concat(BD);
@@ -67,7 +67,8 @@ function gen(st){
       continue}
     if(k==='n'||k==='k'){
       for(const[dr,df]of k==='n'?ND:KD){const a=r+dr,c=f+df;if(a<0||a>7||c<0||c>7)continue;const j=a*8+c,q=b[j];if(!q||isW(q)!==w)out.push({f:i,t:j,p,c:q||null})}
-      if(k==='k'){
+      if(k==='k'&&st.rf){castle960(st,i,w,out)}
+      else if(k==='k'){
         if(w&&i===60){
           if(st.c.K&&!b[61]&&!b[62]&&b[63]==='R'&&!attacked(b,60,false)&&!attacked(b,61,false)&&!attacked(b,62,false))out.push({f:60,t:62,p,c:null,cs:'K'});
           if(st.c.Q&&!b[59]&&!b[58]&&!b[57]&&b[56]==='R'&&!attacked(b,60,false)&&!attacked(b,59,false)&&!attacked(b,58,false))out.push({f:60,t:58,p,c:null,cs:'Q'})}
@@ -81,16 +82,30 @@ function gen(st){
   }
   return out}
 
+// Chess960 rokirovkasi: shoh o'z ruhi turgan katakka yuradi (UCI: e1h1 kabi)
+function castle960(st,ks,w,out){
+  const row=w?7:0,b=st.b;if((ks>>3)!==row)return;
+  for(const sd of['K','Q']){
+    const r=w?sd:sd.toLowerCase();if(!st.c[r])continue;
+    const rs=row*8+st.rf[r];if(b[rs]!==(w?'R':'r'))continue;
+    const kd=row*8+(sd==='K'?6:2),rd=row*8+(sd==='K'?5:3);
+    const lo=Math.min(ks,kd,rs,rd),hi=Math.max(ks,kd,rs,rd);let ok=true;
+    for(let q=lo;q<=hi;q++)if(q!==ks&&q!==rs&&b[q]){ok=false;break}
+    if(ok)for(let q=Math.min(ks,kd);q<=Math.max(ks,kd);q++)if(attacked(b,q,!w)){ok=false;break}
+    if(ok)out.push({f:ks,t:rs,p:b[ks],c:null,cs:sd,x9:1,kd,rd,rs})}}
 function make(st,m){
   const b=st.b.slice(),w=st.t==='w';
+  if(m.x9){b[m.f]=null;b[m.rs]=null;b[m.kd]=w?'K':'k';b[m.rd]=w?'R':'r';const c={...st.c};if(w){c.K=0;c.Q=0}else{c.k=0;c.q=0}
+    return{b,t:w?'b':'w',c,ep:-1,hm:st.hm+1,fm:st.fm+(w?0:1),rf:st.rf}}
   b[m.f]=null;b[m.t]=m.pr?(w?m.pr.toUpperCase():m.pr):m.p;
   if(m.ep)b[m.t+(w?8:-8)]=null;
   if(m.cs==='K'){if(w){b[61]='R';b[63]=null}else{b[5]='r';b[7]=null}}
   if(m.cs==='Q'){if(w){b[59]='R';b[56]=null}else{b[3]='r';b[0]=null}}
   const c={...st.c};
   if(m.p==='K'){c.K=0;c.Q=0}if(m.p==='k'){c.k=0;c.q=0}
-  for(const s of[m.f,m.t]){if(s===63)c.K=0;if(s===56)c.Q=0;if(s===7)c.k=0;if(s===0)c.q=0}
-  return{b,t:w?'b':'w',c,ep:m.dbl?(m.f+m.t)>>1:-1,hm:(m.p==='P'||m.p==='p'||m.c)?0:st.hm+1,fm:st.fm+(w?0:1)}}
+  const R=st.rf||{K:7,Q:0,k:7,q:0};
+  for(const s of[m.f,m.t]){if(s===56+R.K)c.K=0;if(s===56+R.Q)c.Q=0;if(s===R.k)c.k=0;if(s===R.q)c.q=0}
+  const n={b,t:w?'b':'w',c,ep:m.dbl?(m.f+m.t)>>1:-1,hm:(m.p==='P'||m.p==='p'||m.c)?0:st.hm+1,fm:st.fm+(w?0:1)};if(st.rf)n.rf=st.rf;return n}
 const kingSq=(b,w)=>b.indexOf(w?'K':'k');
 const inCheck=st=>{const w=st.t==='w';return attacked(st.b,kingSq(st.b,w),!w)};
 function legal(st){const w=st.t==='w';return gen(st).filter(m=>{const n=make(st,m);return!attacked(n.b,kingSq(n.b,w),!w)})}
@@ -170,23 +185,42 @@ const LEVELS=[
 /* ---- FEN / UCI ---- */
 function toFen(st){
   let s='';for(let r=0;r<8;r++){let e=0;for(let f=0;f<8;f++){const p=st.b[r*8+f];if(!p)e++;else{if(e){s+=e;e=0}s+=p}}if(e)s+=e;if(r<7)s+='/'}
-  const c=(st.c.K?'K':'')+(st.c.Q?'Q':'')+(st.c.k?'k':'')+(st.c.q?'q':'')||'-';
+  const c=(st.rf?(st.c.K?FL[st.rf.K].toUpperCase():'')+(st.c.Q?FL[st.rf.Q].toUpperCase():'')+(st.c.k?FL[st.rf.k]:'')+(st.c.q?FL[st.rf.q]:'')
+    :(st.c.K?'K':'')+(st.c.Q?'Q':'')+(st.c.k?'k':'')+(st.c.q?'q':''))||'-';
   return `${s} ${st.t} ${c} ${st.ep>=0?sqn(st.ep):'-'} ${st.hm} ${st.fm}`}
 const uciOf=m=>sqn(m.f)+sqn(m.t)+(m.pr||'');
 const fromUci=(st,u)=>legal(st).find(m=>uciOf(m)===u)||null;
 
 /* ---- Stockfish (Web Worker) ---- */
-const SF={w:null,ok:false,busy:Promise.resolve(),cb:null};
-try{
-  SF.w=new Worker('stockfish-19-lite-single.js');
-  SF.w.onmessage=e=>{const l=String(e.data);if(l==='uciok')SF.ok=true;if(SF.cb)SF.cb(l)};
-  SF.w.onerror=()=>{SF.ok=false};
-  SF.w.postMessage('uci');
-}catch(e){SF.w=null}
+// Stockfish birinchi kerak bo'lganda (yoki sahifa yuklangach, bo'sh vaqtda) ishga tushadi
+const SF={w:null,ok:false,busy:Promise.resolve(),cb:null,p:null};
+function sfInit(){
+  if(SF.p)return SF.p;
+  SF.p=new Promise(res=>{
+    let to=null;const fin=ok=>{clearTimeout(to);if(!ok){SF.ok=false;SF.p=null;try{SF.w&&SF.w.terminate()}catch(e){}SF.w=null}res(ok)};
+    try{
+      SF.w=new Worker('stockfish-19-lite-single.js');
+      to=setTimeout(()=>fin(false),45000);
+      SF.w.onmessage=e=>{const l=String(e.data);if(l==='uciok'&&!SF.ok){SF.ok=true;fin(true)}if(SF.cb)SF.cb(l)};
+      SF.w.onerror=()=>fin(false);
+      SF.w.postMessage('uci');
+    }catch(e){fin(false)}});
+  return SF.p}
+const sfReady=()=>SF.ok?Promise.resolve(true):sfInit();
+function sf960(fen){const x=/[A-Ha-h]/.test(fen.split(' ')[2]||'');if(SF.x9!==x){SF.x9=x;SF.w.postMessage('setoption name UCI_Chess960 value '+x)}}
+// Tasodifiy Chess960 boshlang'ich pozitsiyasi (960 tadan biri, Sharnagl raqamlashi)
+function c960(n){n=n==null?Math.floor(Math.random()*960):n;const r=Array(8).fill(null);let x=n;
+  r[(x%4)*2+1]='B';x=Math.floor(x/4);r[(x%4)*2]='B';x=Math.floor(x/4);
+  const fr=()=>r.map((v,i)=>v?-1:i).filter(i=>i>=0);
+  r[fr()[x%6]]='Q';x=Math.floor(x/6);
+  const KN=[[0,1],[0,2],[0,3],[0,4],[1,2],[1,3],[1,4],[2,3],[2,4],[3,4]][x];const f=fr();r[f[KN[0]]]='N';r[f[KN[1]]]='N';
+  const g=fr();r[g[0]]='R';r[g[1]]='K';r[g[2]]='R';
+  const row=r.join(''),fen=`${row.toLowerCase()}/pppppppp/8/8/8/8/PPPPPPPP/${row} w ${FL[g[2]].toUpperCase()}${FL[g[0]].toUpperCase()}${FL[g[2]]}${FL[g[0]]} - 0 1`;
+  return{n,fen}}
 // Natija: {best, pv:[uci], cp|mate} — yurish navbatidagi tomon nuqtai nazaridan
 function sfMulti(fen,n,movetime){
-  const job=SF.busy.then(()=>new Promise(res=>{
-    if(!SF.w||!SF.ok){res(null);return}
+  const job=SF.busy.then(sfReady).then(ok=>new Promise(res=>{
+    if(!ok||!SF.w){res(null);return}
     const byD={};let lastD=0;
     const done=()=>{SF.cb=null;SF.w.postMessage('setoption name MultiPV value 1');
       const ds=Object.keys(byD).map(Number).sort((a,b)=>b-a);
@@ -199,6 +233,7 @@ function sfMulti(fen,n,movetime){
         const v=t[i+1]==='mate'?(+t[i+2]>0?100000-+t[i+2]:-100000-+t[i+2]):+t[i+2];
         (byD[d]=byD[d]||{})[k]={u:t[t.indexOf('pv')+1],v,pv:t.slice(t.indexOf('pv')+1,t.indexOf('pv')+9)};lastD=d}
       else if(l.startsWith('bestmove')){clearTimeout(to);done()}};
+    sf960(fen);
     SF.w.postMessage('setoption name UCI_LimitStrength value false');
     SF.w.postMessage('setoption name Skill Level value 20');
     SF.w.postMessage('setoption name MultiPV value '+n);
@@ -206,8 +241,8 @@ function sfMulti(fen,n,movetime){
     SF.w.postMessage('go movetime '+movetime)}));
   SF.busy=job.catch(()=>{});return job}
 function sfGo(fen,{movetime=500,depth=14,skill=20,elo=0}={}){
-  const job=SF.busy.then(()=>new Promise(res=>{
-    if(!SF.w||!SF.ok){res(null);return}
+  const job=SF.busy.then(sfReady).then(ok=>new Promise(res=>{
+    if(!ok||!SF.w){res(null);return}
     let last=null;const to=setTimeout(()=>{SF.cb=null;res(last&&last.best?last:null)},movetime+8000);
     SF.cb=l=>{
       if(l.startsWith('info')&&l.includes(' score ')&&l.includes(' pv ')){
@@ -216,6 +251,7 @@ function sfGo(fen,{movetime=500,depth=14,skill=20,elo=0}={}){
         if(!bound||!last)last={...sc,pv:t.slice(t.indexOf('pv')+1)}}
       else if(l.startsWith('bestmove')){clearTimeout(to);SF.cb=null;const b=l.split(' ')[1];
         res(b&&b!=='(none)'?{...(last||{cp:0,pv:[]}),best:b}:null)}};
+    sf960(fen);
     if(elo){SF.w.postMessage('setoption name UCI_LimitStrength value true');SF.w.postMessage('setoption name UCI_Elo value '+Math.max(1320,Math.min(3190,elo)))}
     else{SF.w.postMessage('setoption name UCI_LimitStrength value false');SF.w.postMessage('setoption name Skill Level value '+skill)}
     SF.w.postMessage('position fen '+fen);
@@ -227,8 +263,8 @@ const TCS=[['Vaqtsiz',null,0,0],['Bullet','1+0',60,0],['Blits','3+2',180,2],['Bl
 let saved={};try{saved=JSON.parse(localStorage.getItem('farzin')||'{}')}catch(e){}
 const G={tcI:0,tc:null,clock:{w:0,b:0},clockOn:false,turnStart:0,gid:0,st:fromFen(START),hist:[],sans:[],moves:[],keys:{},view:0,rv:null,me:'w',pick:saved.c||'w',level:saved.l??1,flip:false,sel:-1,legal:[],last:null,over:null,busy:false,hint:null,before:null,bestSan:'',phase:'setup'};
 if(typeof saved.t==='number')G.tcI=saved.t;
-G.mode=saved.m==='guide'?'guide':'coach';G.gview=saved.gv==='top'?'top':'all';G.gopen=saved.go===true;G.gretry=saved.gr!==false;G.eye=0;G.pend=null;G.fix=null;G.gs=null;G.guide=false;G.map=null;
-const store=()=>{try{localStorage.setItem('farzin',JSON.stringify({c:G.pick,l:G.level,t:G.tcI,m:G.mode,gv:G.gview,go:G.gopen,gr:G.gretry}))}catch(e){}};
+G.mode=saved.m==='guide'?'guide':'coach';G.c960=saved.x9===true;G.gview=saved.gv==='top'?'top':'all';G.gopen=saved.go===true;G.gretry=saved.gr!==false;G.eye=0;G.pend=null;G.fix=null;G.gs=null;G.guide=false;G.map=null;
+const store=()=>{try{localStorage.setItem('farzin',JSON.stringify({c:G.pick,l:G.level,t:G.tcI,m:G.mode,gv:G.gview,go:G.gopen,gr:G.gretry,x9:G.c960}))}catch(e){}};
 const pickR=a=>a[Math.floor(Math.random()*a.length)];
 
 const B=$('#board'),promo=$('#promo');
@@ -311,6 +347,9 @@ function render(){
     if(A.length)B.insertAdjacentHTML('beforeend',arrowsSvg(A))}
   if(G.phase==='learn'&&window.LEARN){const A=window.LEARN.arrows();if(A.length)B.insertAdjacentHTML('beforeend',arrowsSvg(A))}
   if(G.phase==='train'&&window.TRAIN){const A=window.TRAIN.arrows();if(A.length)B.insertAdjacentHTML('beforeend',arrowsSvg(A))}
+  const dk=key(st);if(G.drawKey!==dk){G.drawKey=dk;DRAW.a=[];DRAW.c=[]}
+  if(DRAW.a.length||DRAW.c.length||DRAW.cur)B.insertAdjacentHTML('beforeend',drawSvg());
+  animDiff(st.b);
   if(G.phase==='game'){const gb=$('#gbox');gb.hidden=!G.guide;
     if(G.guide){for(const b of document.querySelectorAll('#gseg button'))b.classList.toggle('on',b.dataset.v===G.gview);
       $('#gRetry').checked=G.gretry;$('#gOpen').checked=G.gopen;$('#gInfo').innerHTML=guideInfo();
@@ -357,16 +396,17 @@ let ac;function snd(cap){if(!VIS.snd)return;try{ac=ac||new(window.AudioContext||
   gn.gain.setValueAtTime(.22,t);gn.gain.exponentialRampToValueAtTime(.001,t+.12);o.connect(gn).connect(ac.destination);o.start(t);o.stop(t+.13)}catch(e){}}
 
 function setPhase(p){if(G.phase!==p)try{scrollTo(0,0)}catch(e){}const prev=G.phase;G.phase=p;G.pre=null;G.psel=-1;
-  for(const[id,ph]of[['#setup','setup'],['#playBtn','setup'],['#game','game'],['#ctl','game'],['#review','review'],['#rnav','review'],['#puzzle','puzzle'],['#pctl','puzzle'],['#online','online'],['#octl','online'],['#profilePage','profile'],['#leaderPage','leader'],['#learn','learn'],['#lctl','learn'],['#train','train'],['#tctl','train']])$(id).hidden=p!==ph;
-  document.querySelector('.app').classList.toggle('prof',p==='profile'||p==='leader');
+  for(const[id,ph]of[['#setup','setup'],['#playBtn','setup'],['#game','game'],['#ctl','game'],['#review','review'],['#rnav','review'],['#puzzle','puzzle'],['#pctl','puzzle'],['#online','online'],['#octl','online'],['#profilePage','profile'],['#leaderPage','leader'],['#growPage','grow'],['#learn','learn'],['#lctl','learn'],['#train','train'],['#tctl','train']])$(id).hidden=p!==ph;
+  document.querySelector('.app').classList.toggle('prof',p==='profile'||p==='leader'||p==='grow');
   if(prev==='game'&&p!=='game')clearGame();
   if(prev==='review'&&p!=='review'&&G.fix)fixEnd(true);
-  if(prev==='puzzle'&&p!=='puzzle'){try{if(P.rush&&!P.rush.over){P.rush.over=true;clearInterval(P.rushT);clearTimeout(P.timer)}}catch(e){}}
-  const md=p==='puzzle'?'puzzle':p==='profile'?'profile':p==='leader'?'leader':p==='learn'?'learn':p==='train'?'train':p==='online'||(p==='review'&&G.fromOnline)?'online':'play';
+  if(prev==='puzzle'&&p!=='puzzle'){clearTimeout(P.timer);try{if(P.rush&&!P.rush.over){P.rush.over=true;clearInterval(P.rushT);clearTimeout(P.timer)}}catch(e){}}
+  const md=p==='grow'?'grow':p==='puzzle'?'puzzle':p==='profile'?'profile':p==='leader'?'leader':p==='learn'?'learn':p==='train'?'train':p==='online'||(p==='review'&&G.fromOnline)?'online':'play';
   for(const b of document.querySelectorAll('.nav[data-mode]'))b.classList.toggle('on',b.dataset.mode===md);
   for(const b of document.querySelectorAll('.qnav [data-q]'))b.classList.toggle('on',b.dataset.q===md);
   $('#ebar').classList.toggle('on',p==='review');if(p!=='review')G.rv=null;
-  $('#title').textContent=p==='setup'?'Murabbiy bilan o‘ynash':p==='game'?G.custom?`Mashq · ${G.custom.title}`:`${G.guide?'Yordamchi':'O‘yin'} · ${LEVELS[G.level].n}${G.tc?' · '+G.tc.label:''}`:p==='puzzle'?'Masalalar':p==='online'?'Onlayn o‘yin':p==='learn'?'O‘rganish':p==='train'?'Mashg‘ulot':'O‘yin tahlili'}
+  $('#title').textContent=p==='setup'?'Murabbiy bilan o‘ynash':p==='game'?G.custom?`Mashq · ${G.custom.title}`:`${G.n960!=null?'Chess960 · ':''}${G.guide?'Yordamchi':'O‘yin'} · ${LEVELS[G.level].n}${G.tc?' · '+G.tc.label:''}`:p==='puzzle'?'Masalalar':p==='online'?'Onlayn o‘yin':p==='learn'?'O‘rganish':p==='train'?'Mashg‘ulot':'O‘yin tahlili';
+  try{document.documentElement.dataset.ph=p;if(window.TG)window.TG.onPhase(p)}catch(e){}}
 function toSetup(){G.fromOnline=false;G.pend=null;try{renderGHist()}catch(e){}clearTimeout(P.timer);setPhase('setup');G.me='w';G.flip=false;G.st=fromFen(START);G.last=null;G.over=null;G.hint=null;G.sel=-1;G.busy=false;G.gid++;say('Darajani va rangni tanlang, keyin “O‘ynash” tugmasini bosing.');render()}
 
 /* ---- Yordamchi rejim: har bir yurishni baholash ---- */
@@ -415,7 +455,7 @@ function guideCompute(){
   const q=scoreAll(st,2,800);if(q)G.map=buildMap(st,q,'dvigatel, 2 yurish chuqurlik');
   setTimeout(()=>{if(stale())return;
     const r=scoreAll(st,3,G.tc?500:1200);if(r){G.map=buildMap(st,r,'dvigatel, 3 yurish chuqurlik');render()}
-    if(SF.ok)guideSF(st,stale)},30)}
+    if(SF.ok)guideSF(st,stale);else sfReady().then(ok=>{if(ok&&!stale())guideSF(st,stale)})},30)}
 // Stockfish 19 to‘liq kuchda: avval eng yaxshi 3 yurish chuqur, keyin barcha yurishlar baholanadi
 function gTime(base){return G.tc?Math.max(300,Math.min(base,remain(G.me)/40)):base}
 function mergeMap(st,top,all,src){
@@ -474,11 +514,11 @@ function clearGame(){try{localStorage.removeItem(SAVEK)}catch(e){}}
 function saveGame(){
   if(G.phase!=='game')return;
   if(G.over){clearGame();return}
-  try{localStorage.setItem(SAVEK,JSON.stringify({v:1,f0:G.f0||START,cu:G.custom||null,mv:G.moves.map(uciOf),me:G.me,lv:G.level,tcI:G.tcI,tc:G.tc,clock:{w:remain('w'),b:remain('b')},on:G.clockOn,flip:G.flip,g:G.guide,gs:G.gs,at:Date.now()}))}catch(e){}}
+  try{localStorage.setItem(SAVEK,JSON.stringify({v:1,f0:G.f0||START,cu:G.custom||null,mv:G.moves.map(uciOf),me:G.me,lv:G.level,tcI:G.tcI,tc:G.tc,clock:{w:remain('w'),b:remain('b')},on:G.clockOn,flip:G.flip,g:G.guide,gs:G.gs,at:Date.now(),x9:G.n960}))}catch(e){}}
 function restoreGame(){
   let d=null;try{d=JSON.parse(localStorage.getItem(SAVEK)||'null')}catch(e){}
   if(!d||d.v!==1||!Array.isArray(d.mv))return false;
-  G.custom=d.cu||null;G.f0=d.f0||START;G.gid++;G.st=fromFen(G.f0);G.hist=[];G.sans=[];G.moves=[];G.keys={};G.keys[key(G.st)]=1;G.last=null;G.over=null;G.sel=-1;G.hint=null;G.busy=false;
+  G.custom=d.cu||null;G.f0=d.f0||START;G.n960=d.x9??null;G.gid++;G.st=fromFen(G.f0);G.hist=[];G.sans=[];G.moves=[];G.keys={};G.keys[key(G.st)]=1;G.last=null;G.over=null;G.sel=-1;G.hint=null;G.busy=false;
   for(const u of d.mv){const m=fromUci(G.st,u);if(!m){clearGame();toSetup();return false}
     G.sans.push(san(G.st,m,legal(G.st)));G.hist.push({st:G.st,last:G.last,keys:{...G.keys}});
     G.st=make(G.st,m);G.last=m;G.moves.push(m);const k=key(G.st);G.keys[k]=(G.keys[k]||0)+1}
@@ -495,12 +535,15 @@ document.addEventListener('visibilitychange',()=>{if(document.visibilityState===
 function startGame(custom){
   if(!custom||typeof custom!=='object'||!custom.fen)custom=null; // tugma bosilganda bu yerga hodisa (event) keladi
   snd(false);G.custom=custom||null;G.pre=null;G.psel=-1;
-  G.gid++;G.st=fromFen(custom?custom.fen:START);G.f0=custom?custom.fen:START;G.hist=[];G.sans=[];G.moves=[];G.keys={};G.keys[key(G.st)]=1;G.last=null;G.over=null;G.sel=-1;G.hint=null;G.busy=false;
+  const X9=!custom&&G.c960?c960():null;G.n960=X9?X9.n:null;
+  G.gid++;G.st=fromFen(custom?custom.fen:X9?X9.fen:START);G.f0=custom?custom.fen:X9?X9.fen:START;G.hist=[];G.sans=[];G.moves=[];G.keys={};G.keys[key(G.st)]=1;G.last=null;G.over=null;G.sel=-1;G.hint=null;G.busy=false;
   G.me=custom?G.st.t:G.pick==='r'?(Math.random()<.5?'w':'b'):G.pick;G.flip=G.me==='b';G.guide=!custom&&G.mode==='guide';G.map=null;G.eye=0;G.pend=null;G.gs=G.guide?newGs():null;
   const tc=TCS[custom?0:G.tcI];G.tc=tc[1]?{label:tc[1],base:tc[2]*1000,inc:tc[3]*1000}:null;
   G.clock={w:G.tc?G.tc.base:0,b:G.tc?G.tc.base:0};G.clockOn=false;
   setPhase('game');
   if(custom){say(custom.intro||custom.title,'');if(G.st.t===G.me)prepTurn();else{render();botMove()}}
+  else if(X9&&G.me==='w'){say(`Chess960 (№${X9.n}): figuralar tasodifiy joylashgan — yodlangan debyutlar ishlamaydi, o‘zingiz o‘ylaysiz! Rokirovka uchun shohni o‘z ruhi ustiga yuring.`);prepTurn()}
+  else if(X9){say(`Chess960 (№${X9.n}): figuralar tasodifiy joylashgan. Men birinchi yuraman. Rokirovka uchun shohni o‘z ruhi ustiga yuring.`);render();botMove()}
   else if(G.guide&&G.me==='w'){say(G.gopen?'Yordamchi rejim: ishoralar doim ochiq. Yashil — a’lo, sariq — shubhali, qizil — xavfli.':'Yordamchi rejim. Stockfish har bir pozitsiyani orqada hisoblaydi. Avval o‘zingiz o‘ylang, kerak bo‘lsa “Ishora” tugmasini bosing.');prepTurn()}
   else if(G.me==='w'){say('Siz oqlar bilan o‘ynaysiz. Markazni egallang — e4 yoki d4 yaxshi boshlanish.');prepTurn()}
   else{say('Siz qoralar bilan o‘ynaysiz. Men birinchi yuraman — markazga e’tibor bering.');render();botMove()}}
@@ -597,7 +640,7 @@ function userMove(m){
 const vwp=v=>v>=50000?100:v<=-50000?0:wp({cp:v});
 async function judgeMove(st0,m,M){
   const u=uciOf(m),n=legal(st0).length;let top=M&&M.sfTop||null;
-  if(SF.ok&&!top){const x=await sfMulti(toFen(st0),Math.min(3,n),G.tc?400:900);if(x)top=x.lines.slice().sort((a,b)=>b.v-a.v)}
+  if(!top&&(SF.ok||await sfReady())){const x=await sfMulti(toFen(st0),Math.min(3,n),G.tc?400:900);if(x)top=x.lines.slice().sort((a,b)=>b.v-a.v)}
   if(!top){const L=M?M.list:null;if(!L)return null;
     const hit=L.find(x=>uciOf(x.m)===u),bv=L[0].v,v=hit?hit.v:bv-300;
     return{loss:Math.max(0,vwp(bv)-vwp(v)),top3:L.slice(0,3).includes(hit),isBest:hit===L[0],bestU:uciOf(L[0].m),reply:null}}
@@ -605,7 +648,7 @@ async function judgeMove(st0,m,M){
   const nx=make(st0,m),nl=legal(nx);
   if(hit)v=hit.v;
   else if(!nl.length)v=inCheck(nx)?100000:0;
-  else{const a=SF.ok?await sfGo(toFen(nx),{movetime:G.tc?300:700,depth:18}):null;
+  else{const a=SF.ok||await sfReady()?await sfGo(toFen(nx),{movetime:G.tc?300:700,depth:18}):null;
     if(a){v=-(a.mate!==undefined?(a.mate>0?100000-a.mate:-100000-a.mate):a.cp);reply=a.best}else v=top[top.length-1].v-150}
   return{loss:Math.max(0,vwp(top[0].v)-vwp(v)),top3:!!hit,isBest:u===top[0].u,bestU:top[0].u,reply}}
 function gCls(j){return j.isBest?'best':j.loss<2?'exc':j.loss<5?'good':j.loss<10?'inac':j.loss<20?'mist':'blun'}
@@ -659,7 +702,7 @@ function botMove(already){
   setTimeout(async()=>{
     const lv=curLv();let m=null;
     const budget=G.tc?Math.max(60,Math.min(lv.ms,remain(G.st.t)/30)):lv.ms;
-    if((lv.sf||lv.elo)&&SF.ok){const r=await sfGo(toFen(G.st),{movetime:Math.min(lv.sf>=20?1500:1000,budget),depth:22,skill:lv.sf||20,elo:lv.elo||0});if(r)m=fromUci(G.st,r.best)}
+    if((lv.sf||lv.elo)&&(SF.ok||await sfReady())){const r=await sfGo(toFen(G.st),{movetime:Math.min(lv.sf>=20?1500:1000,budget),depth:22,skill:lv.sf||20,elo:lv.elo||0});if(r)m=fromUci(G.st,r.best)}
     if(gid!==G.gid||G.over)return;
     if(!m){const ms=legal(G.st);if(Math.random()<lv.rand)m=pickR(ms);else m=think(G.st,lv.depth,lv.noise,budget).m}
     play(m);G.busy=false;
@@ -673,6 +716,42 @@ function runPre(){const p=G.pre;G.pre=null;G.psel=-1;if(!p||!canMove()){render()
   const ms=G.legal.filter(m=>m.f===p.f&&m.t===p.t);if(!ms.length){render();return}userMove(ms.find(m=>!m.pr||m.pr==='q')||ms[0])}
 const canMove=()=>(G.phase==='train'&&!!window.TRAIN&&window.TRAIN.canMove())||(G.phase==='review'&&!!G.fix&&G.fix.state==='play')||(G.phase==='learn'&&!!window.LEARN&&window.LEARN.canMove())||(G.phase==='online'&&!!window.FZ.on&&window.FZ.on.canMove())||(G.phase==='game'&&!G.over&&!G.busy&&G.st.t===G.me)||(G.phase==='puzzle'&&P.state==='play'&&G.st.t===G.me);
 let drag=null;
+// Chess960: shohni rokirovka katagiga (g1/c1) yurish ham rokirovka deb tushuniladi
+const movesTo=(f,t)=>{let ms=G.legal.filter(m=>m.f===f&&m.t===t);if(!ms.length)ms=G.legal.filter(m=>m.x9&&m.f===f&&m.kd===t&&!G.st.b[t]);return ms};
+/* ---- Foydalanuvchi chizgan strelka va doiralar (sichqonchaning o'ng tugmasi) ---- */
+const DRAW={a:[],c:[],cur:null},DCOL={g:'#2fb35b',r:'#e2412b',b:'#3b82f6',y:'#e9c75c'};
+const dcol=e=>e.shiftKey&&(e.altKey||e.ctrlKey||e.metaKey)?'y':e.shiftKey?'r':(e.altKey||e.ctrlKey||e.metaKey)?'b':'g';
+function drawSvg(){
+  const P=i=>{const x=i&7,y=i>>3;return G.flip?[7-x+.5,7-y+.5]:[x+.5,y+.5]};
+  let o='';for(const c of DRAW.c){const[x,y]=P(c.i);o+=`<circle cx="${x}" cy="${y}" r=".44" fill="none" stroke="${DCOL[c.c]}" stroke-width=".08" opacity=".85"/>`}
+  const A=DRAW.a.map(a=>({f:a.f,t:a.t,col:DCOL[a.c],w:.16,op:.8}));
+  if(DRAW.cur&&DRAW.cur.t!=null&&DRAW.cur.t!==DRAW.cur.f)A.push({f:DRAW.cur.f,t:DRAW.cur.t,col:DCOL[DRAW.cur.c],w:.16,op:.5});
+  return (o?`<svg class="arrow" viewBox="0 0 8 8">${o}</svg>`:'')+(A.length?arrowsSvg(A):'')}
+const sqAt=e=>{const el=document.elementFromPoint(e.clientX,e.clientY);const q=el&&el.closest&&el.closest('#board .sq');return q?+q.dataset.i:-1};
+B.addEventListener('contextmenu',e=>e.preventDefault());
+addEventListener('pointermove',e=>{if(!DRAW.cur)return;const j=sqAt(e);if(j>=0&&j!==DRAW.cur.t){DRAW.cur.t=j;render()}});
+addEventListener('pointerup',e=>{if(!DRAW.cur||e.button!==2)return;const d=DRAW.cur;DRAW.cur=null;const j=sqAt(e);
+  if(j<0){render();return}
+  if(j===d.f){const k=DRAW.c.findIndex(c=>c.i===j);if(k>=0&&DRAW.c[k].c===d.c)DRAW.c.splice(k,1);else{if(k>=0)DRAW.c.splice(k,1);DRAW.c.push({i:j,c:d.c})}}
+  else{const k=DRAW.a.findIndex(a=>a.f===d.f&&a.t===j);if(k>=0&&DRAW.a[k].c===d.c)DRAW.a.splice(k,1);else{if(k>=0)DRAW.a.splice(k,1);DRAW.a.push({f:d.f,t:j,c:d.c})}}
+  render()});
+/* ---- Figuralarning silliq harakati (Web Animations; qayta chizilsa ham davom etadi) ---- */
+let prevB=null,prevFlip=null,ANIMS=[];const RM=matchMedia('(prefers-reduced-motion: reduce)'),AD=200,AE='cubic-bezier(.25,.8,.35,1)';
+function animRun(a,el){try{el.parentElement.style.zIndex=4;const x=el.animate([{transform:`translate(${a.dx}px,${a.dy}px)`},{transform:'none'}],{duration:AD,easing:AE});
+  x.currentTime=Math.min(AD,performance.now()-a.t0);x.onfinish=()=>{if(el.parentElement)el.parentElement.style.zIndex=''}}catch(e){}}
+function animDiff(nb){
+  const skip=!VIS.anim||RM.matches||G.noAnim||!prevB||prevFlip!==G.flip||!B.animate;G.noAnim=false;
+  const old=prevB;prevB=nb.slice();const flipped=prevFlip!==G.flip;prevFlip=G.flip;
+  const now=performance.now();ANIMS=ANIMS.filter(a=>now-a.t0<AD&&!flipped);
+  const gone=[],came=[];if(!skip)for(let i=0;i<64;i++){if(old[i]===nb[i])continue;if(old[i])gone.push(i);if(nb[i])came.push(i)}
+  if(!skip&&came.length&&came.length<=2&&gone.length<=3){
+    const used=new Set(),sz=B.clientWidth/8,vc=i=>G.flip?7-(i&7):i&7,vr=i=>G.flip?7-(i>>3):i>>3;ANIMS=[];
+    for(const j of came){const p=nb[j];let best=-1,bd=99;
+      for(const i of gone){if(used.has(i)||old[i]!==p)continue;const d=Math.abs((i>>3)-(j>>3))+Math.abs((i&7)-(j&7));if(d<bd){bd=d;best=i}}
+      if(best<0)for(const i of gone){const q=old[i];if(!used.has(i)&&q&&q.toLowerCase()==='p'&&isW(q)===isW(p)){best=i;break}}
+      if(best>=0){used.add(best);ANIMS.push({j,p,dx:(vc(best)-vc(j))*sz,dy:(vr(best)-vr(j))*sz,t0:now})}}}
+  else if(came.length)ANIMS=[];
+  for(const a of ANIMS){if(nb[a.j]!==a.p)continue;const el=B.querySelector(`.sq[data-i="${a.j}"] .pc`);if(el)animRun(a,el)}}
 function tryMove(ms){
   G.sel=-1;
   if(ms.length>1){
@@ -682,13 +761,16 @@ function tryMove(ms){
   userMove(ms[0])}
 B.addEventListener('pointerdown',e=>{
   const el=e.target.closest('.sq');if(!el||promo.classList.contains('on'))return;
+  if(e.button===2){e.preventDefault();DRAW.cur={f:+el.dataset.i,t:+el.dataset.i,c:dcol(e)};return}
+  if(e.button!==0&&e.pointerType==='mouse')return;
+  if(DRAW.a.length||DRAW.c.length){DRAW.a=[];DRAW.c=[];render()}
   if(!canMove()){if(!canPre())return;e.preventDefault();const i=+el.dataset.i,p=G.st.b[i];
     if(G.psel>=0&&G.psel!==i){G.pre={f:G.psel,t:i};G.psel=-1}
     else if(p&&isW(p)===(G.me==='w')&&G.psel!==i){G.psel=i;G.pre=null}
     else{G.psel=-1;G.pre=null}
     render();return}
   const i=+el.dataset.i;e.preventDefault();
-  if(G.sel>=0&&G.sel!==i){const ms=G.legal.filter(m=>m.f===G.sel&&m.t===i);if(ms.length){tryMove(ms);return}}
+  if(G.sel>=0&&G.sel!==i){const ms=movesTo(G.sel,i);if(ms.length){tryMove(ms);return}}
   const p=G.st.b[i];
   if(p&&isW(p)===(G.me==='w')){
     const was=G.sel===i;G.sel=i;G.hint=null;render();
@@ -702,7 +784,7 @@ addEventListener('pointermove',e=>{if(!drag)return;
   drag.gh.style.left=e.clientX+'px';drag.gh.style.top=e.clientY+'px'});
 addEventListener('pointerup',e=>{if(!drag)return;const d=drag;drag=null;d.gh.remove();
   const el=document.elementFromPoint(e.clientX,e.clientY)?.closest('.sq');const j=el?+el.dataset.i:-1;
-  if(d.moved&&j>=0&&j!==d.i){const ms=G.legal.filter(m=>m.f===d.i&&m.t===j);if(ms.length){tryMove(ms);return}}
+  if(d.moved&&j>=0&&j!==d.i){const ms=movesTo(d.i,j);if(ms.length){G.noAnim=true;tryMove(ms);return}}
   if(!d.moved&&d.was)G.sel=-1;
   render()});
 addEventListener('pointercancel',()=>{if(drag){drag.gh.remove();drag=null;render()}});
@@ -710,7 +792,7 @@ addEventListener('pointercancel',()=>{if(drag){drag.gh.remove();drag=null;render
 $('#playBtn').onclick=startGame;
 $('#flipBtn').onclick=()=>{G.flip=!G.flip;render()};
 $('#hintBtn').onclick=async()=>{if(G.guide){eyePress();return}if(!canMove())return;let best=null;
-  if(SF.ok){G.busy=true;say('Bir daqiqa, o‘ylab ko‘ryapman…');render();const st=G.st,r=await sfGo(toFen(st),{movetime:700,depth:16});G.busy=false;if(st!==G.st)return;if(r)best=fromUci(st,r.best)}
+  if(SF.ok||await sfReady()){G.busy=true;say('Bir daqiqa, o‘ylab ko‘ryapman…');render();const st=G.st,r=await sfGo(toFen(st),{movetime:700,depth:16});G.busy=false;if(st!==G.st)return;if(r)best=fromUci(st,r.best)}
   if(!best){const r=think(G.st,3,0,1500);if(!r)return;best=r.best}
   const r={best};G.hint={f:r.best.f,t:r.best.t};G.sel=-1;say(`Maslahat: ${san(G.st,r.best,G.legal)} yurishini ko‘rib chiqing.`,'good');render()};
 $('#undoBtn').onclick=()=>{
@@ -728,24 +810,51 @@ const ACC={p:'piyodani',n:'otni',b:'filni',r:'ruhni',q:'farzinni',k:'shohni'};
 const sanU=(st,u)=>{const m=fromUci(st,u);return m?san(st,m,legal(st)):u};
 function pvSan(st,pv){const out=[];let s=st;for(const u of pv){const m=fromUci(s,u);if(!m)break;out.push(san(s,m,legal(s)));s=make(s,m)}return out.join(' ')}
 
-async function startReview(){
+async function startReview(meta){
   $('#ov').classList.remove('on');
   const n=G.moves.length;if(!n){say('Tahlil qilish uchun hali yurish qilinmadi.');return}
   const pos=G.hist.map(h=>h.st).concat([G.st]);
   const R={pos,moves:G.moves.slice(),sans:G.sans.slice(),an:[],ev:[],cls:[],loss:[],acc:[],done:0,id:Date.now()};
+  if(!meta||typeof meta!=='object'||!meta.k)meta={k:G.fromOnline?'online':G.custom?'end':G.guide?'guide':'coach',res:G.over?(G.over.win===G.me?'w':G.over.win?'l':'d'):null};
+  R.meta=meta;
   setPhase('review');G.rv=R;G.view=0;G.busy=false;render();
-  for(let t=0;t<40&&!SF.ok;t++)await new Promise(r=>setTimeout(r,250));
-  if(!SF.ok){say('Stockfish dvigateli yuklanmadi. Sahifani yangilab, qayta urinib ko‘ring.','bad');return}
-  for(let i=0;i<=n;i++){
-    if(G.rv!==R)return;
-    const st=pos[i];let ev,an=null;
-    if(!legal(st).length)ev=inCheck(st)?{mate:st.t==='w'?-1:1}:{cp:0};
-    else{an=await sfGo(toFen(st),{movetime:500,depth:18});if(G.rv!==R)return;
-      const sg=st.t==='w'?1:-1;ev=!an?{cp:0}:an.mate!==undefined?{mate:an.mate*sg}:{cp:an.cp*sg}}
-    R.an[i]=an;R.ev[i]=ev;if(i>0)classify(R,i-1);R.done=i+1;
-    render()}
+  if(!(await sfReady())){if(G.rv===R)say('Stockfish dvigateli yuklanmadi. Sahifani yangilab, qayta urinib ko‘ring.','bad');return}
+  if(!(await analyzeR(R,{movetime:500,depth:18,alive:()=>G.rv===R,onStep:()=>render()})))return;
+  try{recordAcc(R,G.me,meta)}catch(e){console.error(e)}
   try{if(window.TRAIN&&!G.fix)window.TRAIN.collect(R,G.me)}catch(e){console.error(e)}
 }
+// Bitta o'yinni Stockfish bilan tekshirish (tahlil va ommaviy tahlil uchun umumiy)
+async function analyzeR(R,{movetime=500,depth=18,alive,onStep}={}){
+  const n=R.moves.length;
+  for(let i=R.done;i<=n;i++){
+    if(alive&&!alive())return false;
+    const st=R.pos[i];let ev,an=null;
+    if(!legal(st).length)ev=inCheck(st)?{mate:st.t==='w'?-1:1}:{cp:0};
+    else{an=await sfGo(toFen(st),{movetime,depth});if(alive&&!alive())return false;
+      const sg=st.t==='w'?1:-1;ev=!an?{cp:0}:an.mate!==undefined?{mate:an.mate*sg}:{cp:an.cp*sg}}
+    R.an[i]=an;R.ev[i]=ev;if(i>0)classify(R,i-1);R.done=i+1;
+    if(onStep)onStep(i)}
+  return true}
+function buildR(f0,mv){
+  let st=typeof f0==='string'?parseFen(f0.split(' ').length>=4?f0:f0+' w KQkq - 0 1'):f0;const pos=[st],moves=[],sans=[];
+  for(const u of mv){const m=fromUci(st,u);if(!m)break;sans.push(san(st,m,legal(st)));moves.push(m);st=make(st,m);pos.push(st)}
+  return{pos,moves,sans,an:[],ev:[],cls:[],loss:[],acc:[],done:0,id:Date.now()}}
+async function analyzeGame(f0,mv,opts){const R=buildR(f0,mv);if(!R.moves.length||!(await sfReady()))return null;return(await analyzeR(R,opts))?R:null}
+// O'yin bosqichi: debyut (o), o'yin o'rtasi (m), endshpil (e)
+function phaseOf(st,ply){let mat=0;for(const p of st.b)if(p)mat+={q:9,r:5,b:3,n:3}[p.toLowerCase()]||0;return mat<=26?'e':ply<20?'o':'m'}
+function gameHash(R){const t=toFen(R.pos[0])+'|'+R.moves.map(uciOf).join(' ');let h=5381;for(let i=0;i<t.length;i++)h=(h*33+t.charCodeAt(i))>>>0;return h.toString(36)+t.length.toString(36)}
+// Tahlil natijasini "O'sishim" sahifasi uchun saqlash
+function recordAcc(R,me,meta){
+  const S=stats(R,me);if(S.acc==null)return;
+  const ph={o:[0,0,0],m:[0,0,0],e:[0,0,0]};
+  R.cls.forEach((c,j)=>{if(!c||R.pos[j].t!==me)return;const x=ph[phaseOf(R.pos[j],j)];x[0]++;if(c==='mist')x[1]++;if(c==='blun')x[2]++});
+  const id=gameHash(R),std=key(R.pos[0])===key(fromFen(START));
+  const op=std&&window.TRAIN?window.TRAIN.openingName(R.moves.slice(0,14).map(uciOf)):'';
+  let A=[];try{A=JSON.parse(localStorage.getItem('ace-acc')||'[]')}catch(e){}
+  A=A.filter(x=>x.id!==id);
+  A.push({id,d:meta&&meta.at||Date.now(),acc:Math.round(S.acc*10)/10,k:meta&&meta.k||'',res:meta&&meta.res||null,me,op,n:S.cnt?Object.values(S.cnt).reduce((a,b)=>a+b,0):0,ph});
+  A.sort((a,b)=>a.d-b.d);
+  try{localStorage.setItem('ace-acc',JSON.stringify(A.slice(-300)))}catch(e){}}
 function classify(R,j){
   const w=R.pos[j].t==='w',b=wp(R.ev[j]),a=wp(R.ev[j+1]);
   const loss=Math.max(0,w?b-a:a-b);
@@ -766,7 +875,9 @@ function explain(R,v){
     const me=stats(R,G.me),bot=stats(R,G.me==='w'?'b':'w');
     const bad=me.cnt.blun+me.cnt.mist;
     const opn=window.TRAIN&&key(R.pos[0])===key(fromFen(START))?window.TRAIN.openingName(R.moves.slice(0,14).map(uciOf)):'';
-    return[(opn?`Debyut: ${opn}. `:'')+`Tahlil tayyor! Sizning aniqligingiz ${me.acc.toFixed(1)}%, ${G.fromOnline?'raqibniki':'murabbiyniki'} ${bot.acc.toFixed(1)}%. `+
+    const pc=x=>x==null?'—':x.toFixed(1)+'%';
+    if(me.acc==null)return[(opn?`Debyut: ${opn}. `:'')+'Tahlil tayyor. Bu o‘yinda siz deyarli yurish qilmadingiz, shuning uchun aniqlikni hisoblab bo‘lmadi.',''];
+    return[(opn?`Debyut: ${opn}. `:'')+`Tahlil tayyor! Sizning aniqligingiz ${pc(me.acc)}, ${G.fromOnline?'raqibniki':'murabbiyniki'} ${pc(bot.acc)}. `+
       (bad||me.cnt.inac?`Siz ${me.cnt.blun} ta qo‘pol xato, ${me.cnt.mist} ta xato va ${me.cnt.inac} ta noaniqlik qildingiz. “Xatoga o‘tish” tugmasi eng muhim lahzalarni ko‘rsatadi.`:'Deyarli xatosiz o‘yin — barakalla!'),me.acc>=80?'good':bad?'bad':'']}
   const j=v-1,m=R.moves[j],c=R.cls[j];
   if(!c)return['Bu yurish hali tahlil qilinmoqda…',''];
@@ -815,7 +926,55 @@ function renderReview(){
   $('#ebI').style.height=(e?p:50)+'%';const tb=$('#ebT');tb.textContent=e?fmtEv(e).replace('+',''):'';
   tb.style.cssText=p>=50?'bottom:3px;color:#2a211a':'top:3px;color:#f4ede3';
   $('#ebar').style.transform=G.flip?'rotate(180deg)':'';tb.style.transform=G.flip?'rotate(180deg)':'';
-  $('#rFirst').disabled=$('#rPrev').disabled=G.view===0;$('#rNext').disabled=$('#rLast').disabled=G.view===n}
+  $('#rFirst').disabled=$('#rPrev').disabled=G.view===0;$('#rNext').disabled=$('#rLast').disabled=G.view===n;
+  $('#rShare').disabled=!ready||me.acc==null}
+
+/* ---- Natijani rasm qilib ulashish (Telegram, Instagram va boshqalar uchun) ---- */
+const loadImg=src=>new Promise((res,rej)=>{const i=new Image();i.onload=()=>res(i);i.onerror=rej;i.src=src});
+async function shareCard(){
+  const R=G.rv;if(!R||R.done<R.pos.length)return;
+  const me=stats(R,G.me),op=stats(R,G.me==='w'?'b':'w'),st=R.pos[R.pos.length-1];
+  const W=1080,H=1350,cv=document.createElement('canvas');cv.width=W;cv.height=H;const x=cv.getContext('2d');
+  const cs=getComputedStyle(document.documentElement),lt=cs.getPropertyValue('--lt').trim()||'#efd9b4',dk=cs.getPropertyValue('--dk').trim()||'#b07d53';
+  const F=(w,sz)=>`${w} ${sz}px Nunito, "Segoe UI", system-ui, sans-serif`;
+  x.fillStyle='#0f1829';x.fillRect(0,0,W,H);
+  const gr=x.createLinearGradient(0,0,0,260);gr.addColorStop(0,'#16213a');gr.addColorStop(1,'#0f1829');x.fillStyle=gr;x.fillRect(0,0,W,260);
+  try{const lg=await loadImg('icons/logo-mark.png');x.drawImage(lg,90,58,60,80)}catch(e){}
+  x.fillStyle='#d6ae3a';x.font=F(900,54);x.fillText('ACE',170,118);const aw=x.measureText('ACE ').width;x.fillStyle='#f3f1ea';x.fillText('CHESS',170+aw,118);
+  const res=R.meta&&R.meta.res,rt=res==='w'?'G‘alaba!':res==='l'?'Mag‘lubiyat':res==='d'?'Durang':'O‘yin tahlili';
+  x.font=F(900,44);x.fillStyle=res==='w'?'#53c556':res==='l'?'#ef7a62':'#f3f1ea';x.textAlign='right';x.fillText(rt,990,118);x.textAlign='left';
+  x.font=F(700,30);x.fillStyle='#9ba6bd';
+  const opn=key(R.pos[0])===key(fromFen(START))&&window.TRAIN?window.TRAIN.openingName(R.moves.slice(0,14).map(uciOf)):'';
+  x.fillText(`${Math.ceil(R.moves.length/2)} yurish${opn?' · '+opn:''}`.slice(0,60),90,190);
+  // taxta
+  const bx=90,by=230,sq=900/8,fl=G.me==='b';
+  for(let i=0;i<64;i++){const r=i>>3,f=i&7,dx=fl?7-f:f,dy=fl?7-r:r;x.fillStyle=(r+f)%2?dk:lt;x.fillRect(bx+dx*sq,by+dy*sq,sq,sq)}
+  const last=R.moves[R.moves.length-1];
+  if(last)for(const i of[last.f,last.t]){const r=i>>3,f=i&7,dx=fl?7-f:f,dy=fl?7-r:r;x.fillStyle='rgba(233,199,92,.45)';x.fillRect(bx+dx*sq,by+dy*sq,sq,sq)}
+  const imgs={};
+  await Promise.all([...new Set(st.b.filter(Boolean))].map(async p=>{try{imgs[p]=await loadImg(psUrl(VIS.ps,isW(p)?'w':'b',p))}catch(e){}}));
+  for(let i=0;i<64;i++){const p=st.b[i];if(!p||!imgs[p])continue;const r=i>>3,f=i&7,dx=fl?7-f:f,dy=fl?7-r:r;x.drawImage(imgs[p],bx+dx*sq+4,by+dy*sq+4,sq-8,sq-8)}
+  // aniqlik
+  const yy=by+900+70;
+  const box=(X,lab,val,col)=>{x.fillStyle='#16213a';x.beginPath();x.roundRect?x.roundRect(X,yy-50,430,120,22):x.rect(X,yy-50,430,120);x.fill();
+    x.font=F(800,28);x.fillStyle='#9ba6bd';x.fillText(lab,X+28,yy-6);x.font=F(900,52);x.fillStyle=col;x.fillText(val,X+28,yy+50)};
+  box(90,'Siz · aniqlik',me.acc==null?'—':me.acc.toFixed(1)+'%','#e9c75c');
+  box(560,(R.meta&&(R.meta.k==='coach'||R.meta.k==='guide')?'Murabbiy':'Raqib')+' · aniqlik',op.acc==null?'—':op.acc.toFixed(1)+'%','#f3f1ea');
+  x.font=F(700,26);x.fillStyle='#9ba6bd';
+  x.fillText(`Eng yaxshi ${me.cnt.best} · A’lo ${me.cnt.exc} · Xato ${me.cnt.mist} · Qo‘pol xato ${me.cnt.blun}`,90,yy+120);
+  x.fillStyle='#d6ae3a';x.font=F(800,26);x.textAlign='right';x.fillText(location.host||'acechess.vercel.app',990,yy+120);x.textAlign='left';
+  const blob=await new Promise(r=>cv.toBlob(r,'image/png'));if(!blob)return;
+  const text=`Ace Chess’da o‘yinimni Stockfish bilan tahlil qildim: aniqligim ${me.acc.toFixed(1)}%.${opn?' Debyut: '+opn+'.':''}`;
+  const file=new File([blob],'ace-chess.png',{type:'image/png'});
+  try{if(navigator.canShare&&navigator.canShare({files:[file]})){await navigator.share({files:[file],text,title:'Ace Chess'});return}}catch(e){if(e&&e.name==='AbortError')return}
+  // Ulashish oynasi bo'lmasa: rasmni ko'rsatamiz — yuklab olish yoki ustiga bosib turib saqlash mumkin
+  const url=URL.createObjectURL(blob);$('#shImg').src=url;$('#shDl').href=url;
+  $('#shNote').textContent=window.TG&&window.TG.inTg?'Rasmni saqlash uchun ustiga bosib turing. Keyin uni istalgan chatga yuborishingiz mumkin.':'Rasmni yuklab oling yoki ustiga bosib turib saqlang.';
+  $('#shTg').onclick=()=>{const u='https://t.me/share/url?url='+encodeURIComponent(location.origin+'/')+'&text='+encodeURIComponent(text);if(window.TG&&window.TG.inTg)window.TG.openTg(u);else window.open(u,'_blank','noopener')};
+  $('#shOv').classList.add('on')}
+$('#rShare').onclick=()=>{const b=$('#rShare');b.disabled=true;shareCard().catch(e=>{console.error(e);say('Rasmni tayyorlab bo‘lmadi.','bad')}).finally(()=>{b.disabled=false})};
+$('#shX').onclick=()=>{$('#shOv').classList.remove('on');try{URL.revokeObjectURL($('#shImg').src)}catch(e){}};
+$('#shOv').addEventListener('click',e=>{if(e.target.id==='shOv')$('#shX').click()});
 
 const goView=v=>{if(!G.rv)return;if(G.fix)fixEnd(true);G.view=Math.max(0,Math.min(G.rv.moves.length,v));render()};
 $('#rFirst').onclick=()=>goView(0);$('#rPrev').onclick=()=>goView(G.view-1);
@@ -881,16 +1040,25 @@ const THEMES={mateIn1:'1 yurishda mot',mateIn2:'2 yurishda mot',mateIn3:'3 yuris
   backRankMate:'Oxirgi qatorda mot',smotheredMate:'Bo‘g‘iq mot',promotion:'Piyodani aylantirish',advancedPawn:'Ilg‘or piyoda',kingsideAttack:'Shoh qanotiga hujum',
   exposedKing:'Ochiq shoh holati',zugzwang:'Sugsvang',intermezzo:'Oraliq yurish',clearance:'Yo‘l ochish',capturingDefender:'Himoyachini olish',
   opening:'Debyut',middlegame:'O‘yin o‘rtasi',endgame:'Endshpil',rookEndgame:'Ruh endshpili',pawnEndgame:'Piyoda endshpili',queenEndgame:'Farzin endshpili',
-  advantage:'Ustunlik',crushing:'Hal qiluvchi ustunlik',oneMove:'Bir yurish',short:'Qisqa',long:'Uzun',veryLong:'Juda uzun'};
-const FILTERS=[['','Hammasi'],['mateIn1','1 yurishda mot'],['mateIn2','2 yurishda mot'],['mateIn3','3 yurishda mot'],['fork','Vilka'],['pin','Bog‘lash'],['skewer','Shampur'],
-  ['sacrifice','Qurbon berish'],['hangingPiece','Himoyasiz dona'],['discoveredAttack','Ochiq hujum'],['backRankMate','Oxirgi qatorda mot'],['promotion','Piyodani aylantirish'],
-  ['opening','Debyut'],['middlegame','O‘yin o‘rtasi'],['endgame','Endshpil']];
-function parseFen(fen){const[bd,t,c,ep,hm,fm]=fen.split(' ');const st=fromFen(bd);st.t=t;
+  advantage:'Ustunlik',crushing:'Hal qiluvchi ustunlik',oneMove:'Bir yurish',short:'Qisqa',long:'Uzun',veryLong:'Juda uzun',
+  queensideAttack:'Farzin qanotiga hujum',bishopEndgame:'Fil endshpili',knightEndgame:'Ot endshpili',attackingF2F7:'f2/f7 ga hujum',interference:'To‘siq qo‘yish',
+  operaMate:'Opera moti',pillsburysMate:'Pilsberi moti',master:'Ustalar o‘yinidan',masterVsMaster:'Ustalar bellashuvidan',xRayAttack:'Rentgen hujumi',enPassant:'O‘tib olish'};
+const META_TH=['short','long','veryLong','oneMove','advantage','crushing','master','masterVsMaster','superGM'];
+const TH_GROUPS=[['Motlar',['mateIn1','mateIn2','mateIn3','mateIn4','mate','backRankMate','operaMate','pillsburysMate','doubleCheck']],
+  ['Taktika',['fork','pin','skewer','sacrifice','hangingPiece','discoveredAttack','discoveredCheck','deflection','attraction','clearance','intermezzo','trappedPiece','capturingDefender','interference','attackingF2F7']],
+  ['Strategiya',['quietMove','defensiveMove','zugzwang','exposedKing','kingsideAttack','queensideAttack','advancedPawn','promotion']],
+  ['O‘yin bosqichi',['opening','middlegame','endgame','rookEndgame','pawnEndgame','bishopEndgame','knightEndgame','queenEndgame']]];
+const FILTERS=[['','Hammasi'],...TH_GROUPS.flatMap(g=>g[1]).map(k=>[k,THEMES[k]])];
+function parseFen(fen){let[bd,t,c,ep,hm,fm]=fen.trim().split(/\s+/);c=c||'-';const st=fromFen(bd);st.b.length=64;st.t=t==='b'?'b':'w';
   st.c={K:+c.includes('K'),Q:+c.includes('Q'),k:+c.includes('k'),q:+c.includes('q')};
+  if(/[A-Ha-h]/.test(c)){// Chess960 (Shredder-FEN): ruhlar turgan vertikallar
+    const rf={},wk=st.b.indexOf('K')&7,bk=st.b.indexOf('k')&7;st.c={K:0,Q:0,k:0,q:0};
+    for(const ch of c){if(!/[A-Ha-h]/.test(ch))continue;const f=FL.indexOf(ch.toLowerCase()),W=ch<'a';const sd=f>(W?wk:bk)?'K':'Q',key=W?sd:sd.toLowerCase();rf[key]=f;st.c[key]=1}
+    st.rf={K:rf.K??7,Q:rf.Q??0,k:rf.k??7,q:rf.q??0}}
   st.ep=ep&&ep!=='-'?FL.indexOf(ep[0])+(8-+ep[1])*8:-1;st.hm=+hm||0;st.fm=+fm||1;return st}
 let ps={};try{ps=JSON.parse(localStorage.getItem('farzin-pz')||'{}')}catch(e){}
-const P={mode:['rated','daily','rush'].includes(ps.m)?ps.m:'rated',dst:ps.dst||{last:'',n:0},dsolved:ps.ds||'',rushBest:ps.rb||0,rush:null,list:null,rating:ps.r||1000,streak:ps.s||0,best:ps.b||0,hist:ps.h||[],seen:ps.seen||[],theme:ps.t||'',cur:null,step:0,state:'idle',failed:false,helped:false,delta:null,timer:null};
-const pSave=()=>{try{localStorage.setItem('farzin-pz',JSON.stringify({m:P.mode,dst:P.dst,ds:P.dsolved,rb:P.rushBest,r:P.rating,s:P.streak,b:P.best,h:P.hist.slice(-20),seen:P.seen.slice(-600),t:P.theme}))}catch(e){}};
+const P={mode:['rated','daily','rush','themes'].includes(ps.m)?ps.m:'rated',ts:ps.ts&&typeof ps.ts==='object'?ps.ts:{},dst:ps.dst||{last:'',n:0},dsolved:ps.ds||'',rushBest:ps.rb||0,rush:null,list:null,rating:ps.r||1000,streak:ps.s||0,best:ps.b||0,hist:ps.h||[],seen:ps.seen||[],theme:ps.t||'',cur:null,step:0,state:'idle',failed:false,helped:false,delta:null,timer:null};
+const pSave=()=>{try{localStorage.setItem('farzin-pz',JSON.stringify({m:P.mode,dst:P.dst,ds:P.dsolved,rb:P.rushBest,r:P.rating,s:P.streak,b:P.best,h:P.hist.slice(-20),seen:P.seen.slice(-600),t:P.theme,ts:P.ts}))}catch(e){}};
 $('#pTheme').innerHTML=FILTERS.map(([k,l])=>`<option value="${k}">${l}</option>`).join('');$('#pTheme').value=P.theme;
 
 async function startPuzzle(){
@@ -901,7 +1069,9 @@ async function startPuzzle(){
     if(G.phase!=='puzzle')return}
   if(P.mode==='daily'){startDaily();return}
   if(P.mode==='rush'){rushIntro();return}
+  if(P.mode==='themes'){themesIntro();return}
   let pool=P.list.filter(p=>!P.theme||p[4].split(' ').includes(P.theme));
+  if(!pool.length){P.theme='';$('#pTheme').value='';pool=P.list}
   const fresh=pool.filter(p=>!P.seen.includes(p[0]));if(fresh.length)pool=fresh;
   let near=[];for(const w of[120,250,400,700,3000]){near=pool.filter(p=>Math.abs(p[3]-P.rating)<=w);if(near.length>=5)break}
   const p=pickR(near.length?near:pool);
@@ -911,6 +1081,20 @@ function loadPz(p,fast){
   P.cur={id:p[0],st0:parseFen(p[1]),mv:p[2].split(' '),r:p[3],th:p[4].split(' ')};
   P.failed=false;P.helped=false;P.delta=null;
   resetPuzzle(true,fast)}
+
+/* ---- Masala mavzulari: tanlash va zaif mavzular ---- */
+function themesIntro(){clearInterval(P.rushT);P.rush=null;P.cur=null;G.st=fromFen(START);G.last=null;G.me='w';G.flip=false;P.state='idle';
+  const w=weakThemes();say(w.length?`Sizda eng qiyin mavzu — «${THEMES[w[0].k]}» (${w[0].pct}% to‘g‘ri). Shu mavzuni mashq qilib ko‘ring!`:'Mavzuni tanlang: vilka, bog‘lash, mot va boshqalar. Yechgan sari zaif mavzularingiz shu yerda ko‘rinadi.');render()}
+function weakThemes(){return Object.entries(P.ts).filter(([k,x])=>THEMES[k]&&!META_TH.includes(k)&&x.n>=4).map(([k,x])=>({k,n:x.n,ok:x.ok,pct:Math.round(x.ok/x.n*100)})).filter(x=>x.pct<75).sort((a,b)=>a.pct-b.pct||b.n-a.n).slice(0,3)}
+function themesHtml(){
+  const cnt={};if(P.list)for(const p of P.list)for(const t of p[4].split(' '))cnt[t]=(cnt[t]||0)+1;
+  const pc=k=>{const x=P.ts[k];return x&&x.n?`${Math.round(x.ok/x.n*100)}% · ${x.n}`:''};
+  const w=weakThemes();
+  let h=`<div class="dcard"><h3>Zaif mavzularingiz</h3>${w.length?w.map(x=>`<button class="thw" data-th="${x.k}"><b>${THEMES[x.k]}</b><span>${x.pct}% to‘g‘ri · ${x.n} ta masala</span><i>Mashq qilish →</i></button>`).join(''):'<p>Har bir mavzudan kamida 4 ta reytingli masala yeching — qaysi mavzularda ko‘proq adashishingiz shu yerda ko‘rinadi.</p>'}</div>`;
+  for(const[g,L]of TH_GROUPS){const ks=L.filter(k=>(cnt[k]||0)>=10);if(!ks.length)continue;
+    h+=`<h4 class="thg">${g}</h4><div class="thgrid">${ks.map(k=>`<button data-th="${k}"${P.theme===k?' class="on"':''}><b>${THEMES[k]}</b><small>${cnt[k]} ta${pc(k)?` · <em>${pc(k)}</em>`:''}</small></button>`).join('')}</div>`}
+  return h}
+$('#pThemes').addEventListener('click',e=>{const b=e.target.closest('[data-th]');if(!b)return;P.theme=b.dataset.th;P.mode='rated';$('#pTheme').value=P.theme;pSave();startPuzzle()});
 
 /* ---- Kunlik masala ---- */
 const today=()=>{const d=new Date();return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`};
@@ -960,19 +1144,22 @@ function resetPuzzle(first,fast){
   G.st=c.st0;G.last=null;G.hint=null;G.sel=-1;P.step=0;P.state='intro';
   G.me=c.st0.t==='w'?'b':'w';G.flip=G.me==='b';
   say(first?'Raqib yurishini kuzating…':'Yana bir bor urinib ko‘ring.');render();
-  P.timer=setTimeout(()=>{if(P.cur!==c)return;pApply(c.mv[0]);P.step=1;pTurn()},fast?350:first?700:400)}
-function pApply(u){const m=fromUci(G.st,u);G.st=make(G.st,m);G.last=m;snd(!!m.c)}
+  P.timer=setTimeout(()=>{if(P.cur!==c||G.phase!=='puzzle')return;pApply(c.mv[0]);P.step=1;pTurn()},fast?350:first?700:400)}
+function pApply(u){const m=fromUci(G.st,u);if(!m)return;G.st=make(G.st,m);G.last=m;snd(!!m.c)}
 function pTurn(){P.state='play';G.legal=legal(G.st);G.hint=null;render();
   if(P.mode==='rush'){if(P.step===1)say(`${G.me==='w'?'Oqlar':'Qoralar'} yuradi.`);return}
   if(!P.failed&&P.step===1)say(`${G.me==='w'?'Oqlar':'Qoralar'} yuradi. Eng yaxshi yurishni toping!`)}
 
+function tsAdd(ok){if(!P.cur)return;for(const t of P.cur.th){if(META_TH.includes(t)||!THEMES[t])continue;const x=P.ts[t]||(P.ts[t]={ok:0,n:0});x.n++;if(ok)x.ok++}}
+function prhAdd(){try{const H=JSON.parse(localStorage.getItem('ace-prh')||'[]');H.push({t:Date.now(),r:P.rating});localStorage.setItem('ace-prh',JSON.stringify(H.slice(-400)))}catch(e){}}
 function pRate(win){
   if(P.mode!=='rated')return;
-  if(P.helped&&win)return;
+  tsAdd(win&&!P.helped);
+  if(P.helped&&win){pSave();return}
   const e=1/(1+10**((P.cur.r-P.rating)/400)),d=Math.round(32*((win?1:0)-e))||(win?1:-1);
   P.rating=Math.max(100,P.rating+d);P.delta=d;
   P.streak=win?P.streak+1:0;P.best=Math.max(P.best,P.streak);
-  P.hist.push([P.cur.id,win?1:0]);pSave();
+  P.hist.push([P.cur.id,win?1:0]);pSave();prhAdd();
   if(window.FZ&&window.FZ.on&&window.FZ.on.puzzleRated)window.FZ.on.puzzleRated(P.rating)}
 
 function puzzleMove(m){
@@ -1002,7 +1189,8 @@ function pSolved(){
 
 function renderPuzzle(){
   for(const b of document.querySelectorAll('#ptabs button'))b.classList.toggle('on',b.dataset.m===P.mode);
-  $('#pRated').hidden=P.mode!=='rated';$('#pDaily').hidden=P.mode!=='daily';$('#pRush').hidden=P.mode!=='rush';
+  $('#pRated').hidden=P.mode!=='rated';$('#pDaily').hidden=P.mode!=='daily';$('#pRush').hidden=P.mode!=='rush';$('#pThemes').hidden=P.mode!=='themes';
+  if(P.mode==='themes'){$('#pThemes').innerHTML=themesHtml();for(const id of['#pHint','#pSol','#pRetry'])$(id).style.display='none';$('#pNext').textContent='Aralash masalalar';return}
   if(P.mode==='daily'){const sv=P.dsolved===today();
     $('#pDaily').innerHTML=`<div class="dcard"><h3>Kunlik masala · ${today().split('-').reverse().join('.')}</h3><p>Hamma uchun bugungi umumiy masala. Har kuni yechib, ketma-ket kunlar sonini oshiring.</p></div>
       <div class="rushtop" style="grid-template-columns:1fr 1fr"><div><span>Ketma-ket kunlar</span><b>${P.dst.n||0}</b></div><div><span>Bugun</span><b style="font-size:20px">${sv?'Yechildi ✓':'Yechilmagan'}</b></div></div>`}
@@ -1038,7 +1226,7 @@ $('#pRetry').onclick=()=>resetPuzzle(false);
 $('#pFlip').onclick=()=>{G.flip=!G.flip;render()};
 $('#pNext').onclick=()=>{
   if(P.mode==='rush'){if(!P.list)return;if(!P.rush||P.rush.over)rushStart();else rushEnd('Poyga to‘xtatildi');return}
-  if(P.mode==='daily'){P.mode='rated';pSave();startPuzzle();return}
+  if(P.mode==='daily'||P.mode==='themes'){const th=P.mode==='themes';P.mode='rated';if(th){P.theme='';$('#pTheme').value=''}pSave();startPuzzle();return}
   if(P.cur&&P.state!=='done'&&!P.failed){P.failed=true;pRate(false)}startPuzzle()};
 $('#ptabs').onclick=e=>{const b=e.target.closest('button');if(!b||b.dataset.m===P.mode)return;
   if(P.rush&&!P.rush.over)rushEnd('Poyga to‘xtatildi');
@@ -1054,17 +1242,25 @@ $('#visOv').addEventListener('click',e=>{if(e.target.id==='visOv'){$('#visOv').s
 $('#visSnd').onchange=e=>{VIS.snd=e.target.checked;saveVis();if(VIS.snd)snd(false)};
 $('#visCo').onchange=e=>{VIS.co=e.target.checked;saveVis()};
 $('#visPre').onchange=e=>{VIS.pre=e.target.checked;saveVis()};
+$('#visAnim').onchange=e=>{VIS.anim=e.target.checked;saveVis()};
+$('#x960').checked=G.c960;$('#x960').onchange=e=>{G.c960=e.target.checked;store();say(G.c960?'Chess960: har o‘yinda figuralar orqa qatorda tasodifiy joylashadi. Bu debyut yodlashdan ko‘ra fikrlashni o‘rgatadi!':'Oddiy shaxmat tanlandi.')};
 $('#visLang').onclick=e=>{const b=e.target.closest('[data-lang]');if(!b)return;try{localStorage.setItem('ace-lang',b.dataset.lang)}catch(x){}location.reload()};
 $('#scrim').onclick=()=>side.classList.remove('open');
 for(const q of document.querySelectorAll('.qnav [data-q]'))q.onclick=()=>document.querySelector(`.nav[data-mode="${q.dataset.q}"]`).click();
 for(const b of document.querySelectorAll('.nav[data-mode]'))b.addEventListener('click',()=>side.classList.remove('open'));
 for(const b of document.querySelectorAll('.nav[data-mode]'))b.onclick=()=>{
   const md=b.dataset.mode;
-  const go=()=>{try{history.replaceState(null,'',md==='puzzle'?'#masalalar':md==='online'?'#onlayn':md==='profile'?'#profil':md==='leader'?'#reyting':md==='learn'?'#organish':location.pathname+location.search)}catch(e){}
-    G.fromOnline=false;if(md==='puzzle')startPuzzle();else if(md==='learn'){if(window.LEARN)window.LEARN.open()}else if(md==='train'){if(window.TRAIN)window.TRAIN.open()}else if(md==='leader'){if(window.FZ.on)window.FZ.on.openLeader();else{setPhase('leader');$('#leaderPage').innerHTML='<p class="pnote">Yuklanmoqda…</p>'}}else if(md==='profile'){if(window.FZ.on)window.FZ.on.openProfile();else{setPhase('profile');$('#profilePage').innerHTML='<p class="pnote">Yuklanmoqda…</p>'}}else if(md==='online'){if(window.FZ.on)window.FZ.on.open();else{setPhase('online');$('#online').innerHTML='<p class="pnote">Onlayn modul yuklanmoqda…</p>'}}else toSetup()};
+  const go=()=>{try{history.replaceState(null,'',md==='puzzle'?'#masalalar':md==='online'?'#onlayn':md==='profile'?'#profil':md==='leader'?'#reyting':md==='learn'?'#organish':md==='grow'?'#osish':md==='train'?'#mashgulot':location.pathname+location.search)}catch(e){}
+    G.fromOnline=false;if(md==='puzzle')startPuzzle();else if(md==='grow'){if(window.GROW)window.GROW.open()}else if(md==='learn'){if(window.LEARN)window.LEARN.open()}else if(md==='train'){if(window.TRAIN)window.TRAIN.open()}else if(md==='leader'){if(window.FZ.on)window.FZ.on.openLeader();else{setPhase('leader');$('#leaderPage').innerHTML='<p class="pnote">Yuklanmoqda…</p>'}}else if(md==='profile'){if(window.FZ.on)window.FZ.on.openProfile();else{setPhase('profile');$('#profilePage').innerHTML='<p class="pnote">Yuklanmoqda…</p>'}}else if(md==='online'){if(window.FZ.on)window.FZ.on.open();else{setPhase('online');$('#online').innerHTML='<p class="pnote">Onlayn modul yuklanmoqda…</p>'}}else toSetup()};
   if(G.phase==='online'&&window.FZ.on&&window.FZ.on.busy()){if(md!=='online')say('Avval joriy onlayn o‘yinni yakunlang (taslim bo‘lish yoki durang).','bad');return}
   if(G.phase==='game'&&!G.over&&G.moves.length)modal('O‘yinni tark etasizmi?','Joriy o‘yin yakunlanmay qoladi.',[['Yo‘q',null],['Ha, chiqish',go,1]]);
   else go()};
+
+// Manzildagi # o'zgarsa (havola, orqaga tugmasi) — tegishli bo'limni ochamiz
+const HASHMODE={'#masalalar':'puzzle','#onlayn':'online','#profil':'profile','#reyting':'leader','#organish':'learn','#mashgulot':'train','#osish':'grow'};
+addEventListener('hashchange',()=>{const md=HASHMODE[location.hash];if(!md)return;const b=document.querySelector(`.nav[data-mode="${md}"]`);
+  const cur=G.phase==='puzzle'?'puzzle':G.phase==='online'?'online':G.phase==='profile'?'profile':G.phase==='leader'?'leader':G.phase==='learn'?'learn':G.phase==='train'?'train':G.phase==='grow'?'grow':'';
+  if(b&&cur!==md)b.click()});
 
 /* ---- PWA: telefonga o'rnatish ---- */
 let instEv=null;
@@ -1081,12 +1277,30 @@ $('#instBtn').onclick=doInstall;$('#ibarOk').onclick=doInstall;
 $('#ibarX').onclick=()=>{try{localStorage.setItem('ace-inst-x','1')}catch(e){}instUI()};
 instUI();
 if('serviceWorker' in navigator&&location.protocol!=='file:')addEventListener('load',()=>navigator.serviceWorker.register('/sw.js').catch(()=>{}));
+// Sahifa ochilgach bo'sh vaqtda: Stockfish'ni tayyorlab qo'yish va katta fayllarni internetsiz ishlash uchun keshlash
+addEventListener('load',()=>{const idle=f=>window.requestIdleCallback?requestIdleCallback(f,{timeout:8000}):setTimeout(f,3000);
+  const save=navigator.connection&&navigator.connection.saveData;
+  setTimeout(()=>idle(()=>{if(!save)sfInit();
+    try{if(navigator.serviceWorker&&!save)navigator.serviceWorker.ready.then(r=>{if(r.active)r.active.postMessage({type:'warm',urls:['/stockfish-19-lite-single.js','/stockfish-19-lite-single.wasm','/puzzles.json']})})}catch(e){}}),2500)});
 
 say('Salom! Men murabbiy Kamolaman. Birga o‘ynaymiz va yo‘l-yo‘lakay strategiyani o‘rgataman. Tayyor bo‘lsangiz, rang va darajani tanlang.');
 renderSetup();setPhase('setup');render();
 if(location.hash==='#masalalar')startPuzzle();
-else if(!['#onlayn','#profil','#organish','#reyting'].includes(location.hash)&&!new URLSearchParams(location.search).get('o'))restoreGame();
+else if(!['#onlayn','#profil','#organish','#reyting','#osish','#mashgulot'].includes(location.hash)&&!new URLSearchParams(location.search).get('o'))restoreGame();
+// Bulutdan (boshqa qurilmadan) ma'lumot kelganda xotiradagi holatni yangilash
+function syncReload(){
+  try{const q=JSON.parse(localStorage.getItem('farzin-pz')||'{}');
+    const pr=window.FZ.on&&window.FZ.on.prof&&window.FZ.on.prof();
+    if(typeof q.r==='number'&&!(pr&&typeof pr.pr==='number'))P.rating=q.r;
+    P.rushBest=Math.max(P.rushBest,q.rb||0);P.best=Math.max(P.best,q.b||0);
+    if(q.dst&&(q.dst.last||'')>(P.dst.last||''))P.dst=q.dst;if((q.ds||'')>(P.dsolved||''))P.dsolved=q.ds;
+    if(Array.isArray(q.seen))P.seen=[...new Set([...P.seen,...q.seen])].slice(-600);
+    if(q.ts&&typeof q.ts==='object')P.ts=q.ts}catch(e){}
+  try{Object.assign(VIS,JSON.parse(localStorage.getItem('ace-vis')||'{}'));applyVis()}catch(e){}
+  try{renderGHist()}catch(e){}
+  try{if(window.TRAIN&&window.TRAIN.reload)window.TRAIN.reload();if(window.LEARN&&window.LEARN.reload)window.LEARN.reload()}catch(e){console.error(e)}
+  if(G.phase==='puzzle')renderPuzzle();if(G.phase==='grow'&&window.GROW)window.GROW.render();render()}
 window.__P=P;
-window.FZ={runPre,canMove:()=>canMove(),pvSan,sfGo,sfMulti,SF,wp,sanU,toFen,CLS,ACC,LEVELS,startGame,archAdd,endGame,remain,get custom(){return G.custom},gen,parseFen,arrowsSvg,pimg,G,P,pSave,renderPuzzle,$,say,render,setPhase,toSetup,modal,snd,legal,make,fromFen,fromUci,uciOf,san,fig,key,endState,inCheck,startReview,TCS,START,pickR,on:null};
+window.FZ={syncReload,startPuzzle,c960,runPre,canMove:()=>canMove(),pvSan,sfGo,sfMulti,SF,wp,sanU,toFen,CLS,ACC,LEVELS,startGame,archAdd,endGame,remain,get custom(){return G.custom},gen,parseFen,arrowsSvg,pimg,G,P,pSave,renderPuzzle,$,say,render,setPhase,toSetup,modal,snd,legal,make,fromFen,fromUci,uciOf,san,fig,key,endState,inCheck,startReview,TCS,START,pickR,sfReady,analyzeGame,recordAcc,stats,phaseOf,THEMES,META_TH,TH_GROUPS,weakThemes,applyVis,on:null};
 window.__T={fromFen,legal,make,think,G};
 }

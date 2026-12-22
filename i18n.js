@@ -3,8 +3,53 @@
 (() => {
   let L = 'uz'; try { L = localStorage.getItem('ace-lang') || 'uz'; } catch (e) {}
   window.ACE_LANG = L;
+  if (L === 'uzc') return cyr();
   if (L !== 'ru' && L !== 'en') return;
   const D = {
+"O‘sishim": ["Мой прогресс", "My progress"],
+"Mening o‘sishim": ["Мой прогресс", "My progress"],
+"📈 Mening o‘sishim": ["📈 Мой прогресс", "📈 My progress"],
+"Mavzular": ["Темы", "Themes"],
+"Import": ["Импорт", "Import"],
+"Natijani rasm qilib ulashish": ["Поделиться результатом (картинка)", "Share result as image"],
+"Natija rasmi": ["Изображение результата", "Result image"],
+"Yuklab olish": ["Скачать", "Download"],
+"Telegram’da ulashish": ["Поделиться в Telegram", "Share on Telegram"],
+"Telegram orqali yuborish": ["Отправить через Telegram", "Send via Telegram"],
+"Chess960 — figuralar tasodifiy joylashadi": ["Chess960 — фигуры расставляются случайно", "Chess960 — random piece setup"],
+"Figuralar silliq harakatlansin": ["Плавное движение фигур", "Smooth piece movement"],
+"Sozlamalar": ["Настройки", "Settings"],
+"Har kuni kunlik masala haqida eslatish": ["Напоминать о ежедневной задаче", "Remind me about the daily puzzle"],
+"Telegram’ga bog‘lash": ["Привязать Telegram", "Link Telegram"],
+"Telegram orqali kirish": ["Войти через Telegram", "Sign in with Telegram"],
+"🔔 Brauzer bildirishnomalarini yoqish": ["🔔 Включить уведомления браузера", "🔔 Enable browser notifications"],
+"Moderatsiya": ["Модерация", "Moderation"],
+"Shikoyatlar": ["Жалобы", "Reports"],
+"Sayt xatolari": ["Ошибки сайта", "Site errors"],
+"O‘yinchi": ["Игрок", "Player"],
+"Profilga qaytish": ["Назад в профиль", "Back to profile"],
+"Tavsiyalar": ["Рекомендации", "Recommendations"],
+"O‘yinlardagi aniqlik": ["Точность в партиях", "Accuracy in games"],
+"Onlayn reyting": ["Онлайн-рейтинг", "Online rating"],
+"Xatolar qaysi bosqichda?": ["На каком этапе ошибки?", "Where do mistakes happen?"],
+"Debyutlardagi natijalar": ["Результаты по дебютам", "Results by opening"],
+"Masala mavzulari": ["Темы задач", "Puzzle themes"],
+"Jadval ko‘rinishi": ["Таблица", "Table view"],
+"O‘rtacha aniqlik": ["Средняя точность", "Average accuracy"],
+"Tahlil qilingan o‘yinlar": ["Проанализированные партии", "Analysed games"],
+"Zaif mavzularingiz": ["Ваши слабые темы", "Your weak themes"],
+"Aralash masalalar": ["Смешанные задачи", "Mixed puzzles"],
+"Motlar": ["Маты", "Mates"],
+"Taktika": ["Тактика", "Tactics"],
+"Strategiya": ["Стратегия", "Strategy"],
+"O‘yin bosqichi": ["Стадия партии", "Game phase"],
+"O‘yinlarni import qilish": ["Импорт партий", "Import games"],
+"Yuklash": ["Загрузить", "Load"],
+"To‘xtatish": ["Остановить", "Stop"],
+"Xatolarimni takrorlash": ["Повторить мои ошибки", "Review my mistakes"],
+"O‘sishimni ko‘rish": ["Посмотреть прогресс", "View progress"],
+"Debyut": ["Дебют", "Opening"],
+"O‘yin o‘rtasi": ["Миттельшпиль", "Middlegame"],
 "Endi o‘rganayotganlar uchun. Ko‘p xato qiladi.": ["Для тех, кто только учится. Часто ошибается.", "For new learners. Makes many mistakes."],
 "Oddiy tuzoqlarni ko‘radi, lekin adashadi.": ["Видит простые ловушки, но ошибается.", "Sees simple traps but still errs."],
 "Ikki yurish oldinni hisoblaydi.": ["Считает на два хода вперёд.", "Calculates two moves ahead."],
@@ -687,4 +732,60 @@
       .observe(document.body, { childList: true, subtree: true, characterData: true });
   };
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', go); else go();
+
+  /* ---------- O'zbek kirill yozuvi: lotin yozuvidagi matnni avtomatik o'giramiz ---------- */
+  function cyr() {
+    const MAP = { a: 'а', b: 'б', d: 'д', f: 'ф', g: 'г', h: 'ҳ', i: 'и', j: 'ж', k: 'к', l: 'л', m: 'м', n: 'н', o: 'о', p: 'п', q: 'қ', r: 'р', s: 'с', t: 'т', u: 'у', v: 'в', x: 'х', y: 'й', z: 'з', c: 'с', w: 'в' };
+    const VOW = 'aeiouўАЕИОУЎaeiou';
+    // Lotin yozuvida qoladigan nomlar va atamalar
+    const KEEP = new Set(['ace', 'chess', 'stockfish', 'telegram', 'google', 'firebase', 'vercel', 'github', 'lichess', 'chess960', 'elo', 'android', 'iphone', 'ipad', 'ios', 'safari', 'chrome', 'instagram', 'youtube', 'facebook', 'windows', 'add', 'home', 'screen', 'share', 'push', 'wi', 'fi', 'shift', 'alt', 'ctrl', 'enter', 'esc', 'bullet', 'rapid', 'blitz', 'pwa', 'cburnett', 'merida', 'chessnut', 'start', 'botfather', 'mini', 'app', 'pro']);
+    const AP = /[‘ʻ'`’]/;
+    const up = ch => ch !== ch.toLowerCase();
+    function tw(w) {
+      let o = '';
+      for (let i = 0; i < w.length; i++) {
+        const c = w[i], lc = c.toLowerCase(), nx = w[i + 1] || '', nl = nx.toLowerCase();
+        const U = up(c), all = U && (!/[A-Za-z]/.test(nx) || up(nx)) && w.length > 1;
+        const out = cy => (U ? (all ? cy.toUpperCase() : cy[0].toUpperCase() + cy.slice(1)) : cy);
+        if ((lc === 'o' || lc === 'g') && AP.test(nx) && nx !== '’') { o += out(lc === 'o' ? 'ў' : 'ғ'); i++; continue; }
+        if (lc === 's' && nl === 'h') { o += out('ш'); i++; continue; }
+        if (lc === 'c' && nl === 'h') { o += out('ч'); i++; continue; }
+        if (lc === 'y' && 'oaue'.includes(nl) && nl && !(nl === 'o' && AP.test(w[i + 2] || ''))) { o += out({ o: 'ё', a: 'я', u: 'ю', e: 'е' }[nl]); i++; continue; }
+        if (lc === 'e') { const pv = o[o.length - 1]; o += out(!pv || VOW.includes(pv.toLowerCase()) || pv === 'ъ' ? 'э' : 'е'); continue; }
+        if (AP.test(c)) { o += 'ъ'; continue; }
+        const m = MAP[lc]; o += m ? out(m) : c;
+      }
+      return o;
+    }
+    const RUN = /[A-Za-z]+(?:[‘ʻ'`’][A-Za-z]+)*/g;
+    function tr(text) {
+      if (!/[A-Za-z]/.test(text)) return text;
+      return text.replace(RUN, (run, at, all) => {
+        const pv = all[at - 1] || '', nx = all[at + run.length] || '';
+        if (/[0-9_@/\\#=&%]/.test(pv) || /[0-9_@/\\=&%]/.test(nx) || (nx === ':' && all[at + run.length + 1] === '/')) return run; // e4, Nf3, nik_1, https://
+        if (pv === '.' && /[A-Za-z]/.test(all[at - 2] || '') || nx === '.' && /[A-Za-z]/.test(all[at + run.length + 1] || '')) { // chess.com’dagi
+          const k = run.indexOf('’'); return k > 0 ? run.slice(0, k + 1) + tw(run.slice(k + 1)) : run;
+        }
+        if (run.length === 1 && /[a-hA-H]/.test(run) && run !== 'u') return run;             // a–h, b fayl
+        if (/^O(-O){1,2}$/.test(run)) return run;
+        const k = run.indexOf('’'), head = k > 0 ? run.slice(0, k) : run;
+        if (KEEP.has(head.toLowerCase()) || (head.length >= 2 && head === head.toUpperCase())) return k > 0 ? head + '’' + tw(run.slice(k + 1)) : run;
+        return tw(run);
+      });
+    }
+    const SKIP = '[translate="no"],#board,.rmoves,.board,code,pre,textarea,script,style,svg,.foot a,.pc';
+    const walk = n => {
+      if (n.nodeType === 3) { const p = n.parentElement; if (p && p.closest(SKIP)) return; const t = tr(n.nodeValue); if (t !== n.nodeValue) n.nodeValue = t; return; }
+      if (n.nodeType !== 1 || n.matches(SKIP)) return;
+      for (const a of ['placeholder', 'title', 'aria-label']) { const v = n.getAttribute(a); if (v) { const t = tr(v); if (t !== v) n.setAttribute(a, t); } }
+      for (const c of n.childNodes) walk(c);
+    };
+    const go = () => {
+      document.documentElement.lang = 'uz-Cyrl'; document.title = tr(document.title); walk(document.body);
+      new MutationObserver(ms => { for (const m of ms) { if (m.type === 'characterData') walk(m.target); else if (m.type === 'attributes') walk(m.target); else m.addedNodes.forEach(walk); } })
+        .observe(document.body, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ['placeholder', 'title', 'aria-label'] });
+    };
+    window.ACE_TR = tr;
+    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', go); else go();
+  }
 })();

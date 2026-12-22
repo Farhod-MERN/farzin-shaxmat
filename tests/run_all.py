@@ -7,8 +7,8 @@ class H(http.server.SimpleHTTPRequestHandler):
     def log_message(self, *a): pass
 srv = http.server.ThreadingHTTPServer(('127.0.0.1', 8776), functools.partial(H, directory=ROOT))
 threading.Thread(target=srv.serve_forever, daemon=True).start()
-TESTS = ['test_verdict.js', 'test_learn_puzzles.py', 'test_guide.py', 'test_training.py', 'test_premove.py', 'test_appearance.py', 'test_i18n.py',
-         'test_online.py', 'test_friends.py', 'test_daily_tour.py']
+TESTS = ['test_verdict.js', 'test_rules_rtdb.js', 'test_server.js', 'test_960.py', 'test_learn_puzzles.py', 'test_guide.py', 'test_training.py', 'test_premove.py', 'test_appearance.py', 'test_i18n.py',
+         'test_online.py', 'test_friends.py', 'test_daily_tour.py', 'test_review_early.py', 'test_stages.py', 'test_smoke.py']
 ok = True
 for t in (sys.argv[1:] or TESTS):
     t0 = time.time()

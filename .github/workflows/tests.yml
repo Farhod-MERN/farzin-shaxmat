@@ -17,7 +17,7 @@ jobs:
       - name: Kutubxonalarni o'rnatish
         run: |
           npm install --no-audit --no-fund
-          pip install playwright
+          pip install playwright chess
           python -m playwright install --with-deps chromium
       - name: Testlarni ishga tushirish
         run: python tests/run_all.py

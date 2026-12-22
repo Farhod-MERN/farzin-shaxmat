@@ -10,7 +10,7 @@ with sync_playwright() as p:
     e=[];pg.on('pageerror',lambda x:e.append(str(x)));pg.on('console',lambda m:m.type=='error' and e.append(m.text))
     pg.goto('http://127.0.0.1:8776/');pg.evaluate("localStorage.clear()");pg.reload();pg.wait_for_timeout(1500)
     pg.evaluate("()=>{FZ.G.mode='guide';FZ.G.pick='w';FZ.G.level=2;FZ.G.tcI=0}")
-    pg.evaluate("startGame()")
+    pg.click("#playBtn")
     def waitsf():
         for _ in range(100):
             if pg.evaluate("!!(FZ.G.map&&FZ.G.map.sfTop&&!FZ.G.map.src.includes('hisoblanmoqda')&&FZ.G.st.t===FZ.G.me&&!FZ.G.busy)"):return True

@@ -39,13 +39,18 @@ async function boot() {
     O.fs = sdk.fs.getFirestore(app);
     // Realtime Database'ga faqat onlayn bo'limga kirganda ulanamiz (bepul tarifda bir vaqtda 100 ulanish chegarasi bor)
     if (sdk.db.goOffline) sdk.db.goOffline(O.db);
+    tgInfo();
     sdk.auth.onAuthStateChanged(O.auth, async u => {
       O.user = u; O.prof = null; O.hist = []; O.friends = []; stopInbox(); stopFriendWatch();
-      if (u) { await loadProfile(); if (O.prof) { if (O.dbOn) { setStatus(); watchInbox(); } loadFriends(); } }
+      O.isAdmin = undefined; O.adm = null; O.tgLink = null; O.tgLinkLoaded = false;
+      if (u) await loadProfile();
+      if (u && O.prof && O.prof.banned) { O.prof = null; O.authErr = 'Bu hisob qoidabuzarlik uchun bloklangan.'; await O.sdk.auth.signOut(O.auth); return; }
+      if (u && O.prof) { if (O.dbOn) { setStatus(); watchInbox(); } loadFriends(); syncPull(); }
+      if (!u && window.TG && window.TG.inTg && !O.tgTried) { O.tgTried = true; tgSignIn(); }
       O.ready = true; paintAll(); joinFromUrl();
       if (u && O.prof) resume();
-      if (u && !O.prof && G.phase !== 'online') openProfile();
-      if (G.phase === 'online' && !inGame()) FZ.say(O.user && O.prof ? 'Vaqt nazoratini tanlang va raqib qidiring yoki do‘stingizni taklif qiling.' : O.user ? 'Xush kelibsiz! Avval nik tanlang.' : 'Onlayn o‘ynash uchun Google hisobingiz bilan kiring.');
+      if (u && !O.prof && G.phase !== 'online' && !(window.TG && window.TG.inTg)) openProfile();
+      if (G.phase === 'online' && !inGame()) FZ.say(O.user && O.prof ? 'Vaqt nazoratini tanlang va raqib qidiring yoki do‘stingizni taklif qiling.' : O.user ? 'Xush kelibsiz! Avval nik tanlang.' : 'Onlayn o‘ynash uchun ' + accTxt() + ' bilan kiring.');
     });
   } catch (e) {
     console.error(e); O.err = 'load'; paintAll();
@@ -84,6 +89,7 @@ async function puzzleRated(r) {
 
 /* ---------- Kirish / chiqish / nik ---------- */
 async function signIn() {
+  if (window.TG && window.TG.inTg) return tgSignIn();
   const { auth } = O.sdk; O.authErr = '';
   try { await auth.signInWithPopup(O.auth, new auth.GoogleAuthProvider()); }
   catch (e) {
@@ -92,6 +98,7 @@ async function signIn() {
     O.authErr = c.includes('unauthorized-domain')
       ? 'Bu sayt manzili Firebase’da ruxsat etilmagan. Firebase Console → Authentication → Settings → Authorized domains ga sayt domenini qo‘shing.'
       : c.includes('popup-blocked') ? 'Brauzer oynani to‘sib qo‘ydi. Qalqib chiquvchi oynalarga ruxsat bering va qayta bosing.'
+      : c.includes('user-disabled') ? 'Bu hisob qoidabuzarlik uchun bloklangan.'
       : 'Kirishda xatolik: ' + (c || e.message);
     paintAll();
   }
@@ -157,7 +164,7 @@ async function newGame(mode) {
   const { db } = O.sdk; const tc = TCO[O.tcI];
   const gref = db.push(db.ref(O.db, 'games'));
   const color = Math.random() < 0.5 ? 'w' : 'b';
-  const g = { status: 'waiting', mode, tc: tcOf(tc), moves: '', created: db.serverTimestamp() };
+  const g = { status: 'waiting', mode, tc: tcOf(tc), moves: '', turn: 'w', created: db.serverTimestamp() };
   g[color] = meP(g.tc);
   await db.set(gref, g);
   db.onDisconnect(gref).remove();
@@ -226,7 +233,7 @@ async function join(gid) {
       const slot = g.w ? 'b' : 'w';
       if (g[slot]) return;
       g[slot] = meP(g.tc); g.status = 'active';
-      g.clock = { w: g.tc.base, b: g.tc.base }; g.lastAt = srvNow(); g.draw = null;
+      g.clock = { w: g.tc.base, b: g.tc.base }; g.lastAt = srvNow(); g.draw = null; g.turn = 'w';
       return g;
     });
     res = r.committed && r.snapshot.val();
@@ -235,14 +242,23 @@ async function join(gid) {
   if (!isDaily(res.tc)) O.sdk.db.set(O.sdk.db.ref(O.db, 'live/' + gid), { w: { nick: res.w.nick, rating: res.w.rating }, b: { nick: res.b.nick, rating: res.b.rating }, tc: res.tc.label, at: srvNow() }).catch(() => {});
   listen(gid); return true;
 }
+function urlParam(k) {
+  const v = new URLSearchParams(location.search).get(k); if (v) return v;
+  const sp = window.TG && window.TG.startParam;
+  if (sp && sp.startsWith(k + '_')) return sp.slice(k.length + 1);
+  return null;
+}
 async function joinFromUrl() {
-  const dg = new URLSearchParams(location.search).get('g');
-  if (dg && O.user && O.prof) {
+  const dg = urlParam('g');
+  if (dg) {
+    if (!O.user || !O.prof) { if (O.ready && G.phase !== 'online') open(); return; } // kirgandan keyin qayta chaqiriladi
+    if (window.TG) window.TG.startParam = '';
     try { history.replaceState(null, '', location.pathname + '#onlayn'); } catch (e) {}
     open(); if (!busy()) listen(dg); return;
   }
-  const id = new URLSearchParams(location.search).get('o');
+  const id = urlParam('o');
   if (!id || !O.user || !O.prof) { if (id && O.ready && G.phase !== 'online') open(); return; }
+  if (window.TG) window.TG.startParam = '';
   try { history.replaceState(null, '', location.pathname + '#onlayn'); } catch (e) {}
   open();
   const { db } = O.sdk;
@@ -352,6 +368,7 @@ const nMoves = g => (g.moves ? g.moves.split(' ').length : 0);
 function remain(c) {
   const g = O.g; if (!g || !g.clock) return g && g.tc ? g.tc.base : 0;
   const n = nMoves(g), turn = n % 2 ? 'b' : 'w';
+  if (g.status === 'over' && g.result && /^Vaqt tugadi/.test(g.result.why || '') && turn === c) return 0;
   return g.clock[c] - (g.status === 'active' && n >= 1 && turn === c ? srvNow() - g.lastAt : 0);
 }
 async function move(m) {
@@ -368,13 +385,12 @@ async function move(m) {
       if (cur.status !== 'active' || nMoves(cur) !== n || (n % 2 ? 'b' : 'w') !== me) return;
       const now = srvNow();
       if (!cur.clock) cur.clock = { w: cur.tc.base, b: cur.tc.base };
-      if (n >= 1) {
-        cur.clock[me] -= now - cur.lastAt;
-        if (cur.clock[me] <= 0) { cur.clock[me] = 0; cur.status = 'over'; cur.result = { ...timeoutResult(cur, me), by: O.user.uid }; return cur; }
-      }
-      if (isDaily(cur.tc)) cur.clock[me] = cur.tc.base; else cur.clock[me] += cur.tc.inc;
+      // Vaqt tugagan bo'lsa — yurish o'rniga natija yoziladi (soat qiymatiga tegilmaydi: server vaqtni o'zi tekshiradi)
+      const left = n >= 1 ? cur.clock[me] - (now - cur.lastAt) : cur.clock[me];
+      if (left <= 0) { cur.status = 'over'; cur.result = { ...timeoutResult(cur, me), by: O.user.uid }; return cur; }
+      cur.clock[me] = isDaily(cur.tc) ? cur.tc.base : Math.round(left + cur.tc.inc);
       cur.moves = cur.moves ? cur.moves + ' ' + u : u;
-      cur.lastAt = now; cur.draw = null;
+      cur.lastAt = now; cur.draw = null; cur.turn = opp(me);
       if (end) { cur.status = 'over'; cur.result = { ...end, by: O.user.uid }; }
       return cur;
     });
@@ -399,7 +415,7 @@ async function claimTimeout() {
       const n = nMoves(cur); if (n < 1) return;
       const turn = n % 2 ? 'b' : 'w';
       if (cur.clock[turn] - (srvNow() - cur.lastAt) > 0) return;
-      cur.clock[turn] = 0; cur.status = 'over'; cur.result = { ...timeoutResult(cur, turn), by: O.user.uid }; return cur;
+      cur.status = 'over'; cur.result = { ...timeoutResult(cur, turn), by: O.user.uid }; return cur;
     });
   } catch (e) { console.error(e); }
   setTimeout(() => { O.claiming = false; }, 1500);
@@ -528,7 +544,7 @@ async function rematch() {
   try {
     const gref = db.push(db.ref(O.db, 'games'));
     const color = opp(O.color);
-    const ng = { status: 'waiting', mode: 'rematch', tc: g.tc, moves: '', created: db.serverTimestamp() };
+    const ng = { status: 'waiting', mode: 'rematch', tc: g.tc, moves: '', turn: 'w', created: db.serverTimestamp() };
     ng[color] = meP(g.tc);
     await db.set(gref, ng);
     db.onDisconnect(gref).remove();
@@ -569,7 +585,7 @@ function open() {
   G.fromOnline = false;
   if (!inGame()) { G.st = FZ.fromFen(FZ.START); G.last = null; G.over = null; G.sel = -1; G.hint = null; G.me = 'w'; G.flip = false; G.hist = []; G.sans = []; G.moves = []; }
   FZ.setPhase('online'); FZ.render();
-  if (!inGame()) FZ.say(O.user && O.prof ? 'Vaqt nazoratini tanlang va raqib qidiring yoki do‘stingizni taklif qiling.' : 'Onlayn o‘ynash uchun Google hisobingiz bilan kiring.');
+  if (!inGame()) FZ.say(O.user && O.prof ? 'Vaqt nazoratini tanlang va raqib qidiring yoki do‘stingizni taklif qiling.' : 'Onlayn o‘ynash uchun ' + accTxt() + ' bilan kiring.');
 }
 function paintAll() { paintAccount(); if (G.phase === 'online') FZ.render(); if (G.phase === 'profile') renderProfile(); if (G.phase === 'leader') renderLeader(); }
 
@@ -577,8 +593,8 @@ function paintAccount() {
   const el = $('#acct'); if (!el) return;
   if (O.err) { el.innerHTML = ''; return; }
   if (!O.ready) { el.innerHTML = '<small>Ulanmoqda…</small>'; return; }
-  if (!O.user) { el.innerHTML = '<button id="aIn">Google orqali kirish</button>'; $('#aIn').onclick = signIn; return; }
-  el.innerHTML = `${O.prof ? `<b>${esc(O.prof.nick)}</b><small>Reyting: ${O.prof.rating}</small>` : '<small>Nik tanlanmagan</small>'}<button id="aProf">Profil</button> · <button id="aOut">Chiqish</button>`;
+  if (!O.user) { el.innerHTML = `<button id="aIn">${signTxt()}</button>`; $('#aIn').onclick = signIn; return; }
+  el.innerHTML = `${O.prof ? `<b><bdi translate="no">${esc(O.prof.nick)}</bdi></b><small>Reyting: ${O.prof.rating}</small>` : '<small>Nik tanlanmagan</small>'}<button id="aProf">Profil</button> · <button id="aOut">Chiqish</button>`;
   $('#aOut').onclick = signOutNow; $('#aProf').onclick = () => openProfile();
 }
 
@@ -586,14 +602,14 @@ function bar(col) {
   const g = O.g;
   if (inGame()) {
     const p = g[col] || {}; const mine = col === O.color;
-    const name = `<b>${esc(p.nick || '…')}</b><span>(${p.rating ?? ''})${mine ? ' · siz' : ''}</span>`;
+    const name = `<b translate="no">${esc(p.nick || '…')}</b><span>(${p.rating ?? ''})${mine ? ' · siz' : ''}</span>`;
     const r = remain(col), n = nMoves(g), on = g.status === 'active' && (n % 2 ? 'b' : 'w') === col;
     const bb = O.bub && O.bub[col] && Date.now() - O.bub[col].at < 5000 ? `<span class="chatb">${esc(PHRASES[O.bub[col].k])}</span>` : '';
     const gone = col !== O.color && oppGone() != null ? '<span class="offl">uzildi</span>' : '';
     return { name: name + gone + bb, clk: `<div class="clk${on ? ' on' : ''}${r < 20000 ? ' low' : ''}" id="clk-${col}">${fmt(r)}</div>` };
   }
   const mine = col === 'w';
-  return { name: mine ? `<b>${esc(O.prof ? O.prof.nick : 'Siz')}</b>${O.prof ? `<span>(${O.prof.rating})</span>` : ''}` : '<b>Raqib</b>', clk: '' };
+  return { name: mine ? `<b translate="no">${esc(O.prof ? O.prof.nick : 'Siz')}</b>${O.prof ? `<span>(${O.prof.rating})</span>` : ''}` : '<b>Raqib</b>', clk: '' };
 }
 const fmt = ms => {
   ms = Math.max(0, ms);
@@ -612,8 +628,8 @@ function render() {
   }
   if (!O.ready) { el.innerHTML = '<p class="pnote"><span class="spin"></span>Ulanmoqda…</p>'; ctl.hidden = true; return; }
   if (!O.user) {
-    el.innerHTML = `<div class="card2"><h3>Onlayn o‘ynash</h3><p>Boshqa o‘yinchilar bilan jonli o‘ynang. Kirish uchun Google hisobingiz kifoya — parol kerak emas.</p>
-      <button class="gbtn" id="oIn">${GSVG}Google orqali kirish</button>${O.authErr ? `<div class="err">${esc(O.authErr)}</div>` : ''}</div>`;
+    el.innerHTML = `<div class="card2"><h3>Onlayn o‘ynash</h3><p>Boshqa o‘yinchilar bilan jonli o‘ynang. Kirish uchun ${accTxt()} kifoya — parol kerak emas.</p>
+      <button class="gbtn" id="oIn">${signLbl()}</button>${O.authErr ? `<div class="err">${esc(O.authErr)}</div>` : ''}</div>`;
     $('#oIn').onclick = signIn; ctl.hidden = true; return;
   }
   if (!O.prof) {
@@ -633,16 +649,17 @@ function render() {
 
 function renderLobby(el) {
   const p = O.prof;
-  let h = (navigator.onLine === false ? '<div class="offer">Internet yo‘q. Onlayn o‘yin uchun internetga ulaning. Murabbiy bilan o‘yin, masalalar va darslar internetsiz ham ishlaydi.</div>' : '') + `<div class="card2 prof"><div><b>${esc(p.nick)}</b><br><small>${p.w || 0} g‘alaba · ${p.d || 0} durang · ${p.l || 0} mag‘lubiyat</small></div>
+  let h = (navigator.onLine === false ? '<div class="offer">Internet yo‘q. Onlayn o‘yin uchun internetga ulaning. Murabbiy bilan o‘yin, masalalar va darslar internetsiz ham ishlaydi.</div>' : '') + `<div class="card2 prof"><div><b><bdi translate="no">${esc(p.nick)}</bdi></b><br><small>${p.w || 0} g‘alaba · ${p.d || 0} durang · ${p.l || 0} mag‘lubiyat</small></div>
     <div><div class="r">${myR(cat(tcOf(TCO[O.tcI])))}</div><small>${CATN[cat(tcOf(TCO[O.tcI]))]} reytingi</small></div></div>
     <div class="rtrow">${Object.keys(CATN).map(c => `<span><small>${CATN[c]}</small><b>${myR(c)}</b></span>`).join('')}</div>`;
   if (O.seek) {
     h += `<div class="card2"><h3><span class="spin"></span>Raqib qidirilmoqda…</h3><p>Vaqt nazorati: ${TCO[O.tcI][1]} (${TCO[O.tcI][0]}). Shu vaqtni tanlagan o‘yinchi topilishi bilan o‘yin boshlanadi.</p>
       <button class="bigbtn sec" id="oCancel">Bekor qilish</button></div>`;
   } else if (O.invite) {
-    if (O.invite.to) h += `<div class="card2"><h3><span class="spin"></span>${esc(O.invite.to.nick)} kutilmoqda…</h3><p>Taklif yuborildi (${TCO[O.tcI][1]}). Do‘stingiz qabul qilishi bilan o‘yin boshlanadi.</p><button class="bigbtn sec" id="oCancel">Bekor qilish</button></div>`;
+    if (O.invite.to) h += `<div class="card2"><h3><span class="spin"></span><bdi translate="no">${esc(O.invite.to.nick)}</bdi> kutilmoqda…</h3><p>Taklif yuborildi (${TCO[O.tcI][1]}). Do‘stingiz qabul qilishi bilan o‘yin boshlanadi.</p><button class="bigbtn sec" id="oCancel">Bekor qilish</button></div>`;
     else h += `<div class="card2"><h3>Do‘stingizni taklif qiling</h3><p>Shu havolani do‘stingizga yuboring (${TCO[O.tcI][1]}). U havolani ochib, Google bilan kirsa, o‘yin boshlanadi.</p>
       <div class="link"><input class="inp" id="oUrl" readonly value="${esc(O.invite.url)}"><button id="oCopy">Nusxa</button></div>
+      ${O.tgBot ? `<button class="bigbtn tgbtn" id="oTg">${TGSVG}Telegram orqali yuborish</button>` : ''}
       <p><span class="spin"></span>Do‘stingiz kutilmoqda…</p><button class="bigbtn sec" id="oCancel">Bekor qilish</button></div>`;
   } else {
     h += `<div class="row"><span>Vaqt nazorati</span></div><div class="tcs" id="oTcs">${TCO.map(([n, l], i) => `<button data-t="${i}" class="${i === O.tcI ? 'on' : ''}">${l}<span>${n}</span></button>`).join('')}</div>
@@ -654,12 +671,13 @@ function renderLobby(el) {
   h += `<div class="row" style="margin-top:14px"><span>Oxirgi o‘yinlar</span></div>`;
   h += O.hist.length ? O.hist.map((x, i) => {
     const c = x.res === 'w' ? ['#4fae6f', '✓'] : x.res === 'l' ? ['#de3f2c', '✗'] : ['#7a7168', '='];
-    return `<button class="hrow" data-h="${i}" style="width:100%;text-align:left"><i style="background:${c[0]}">${c[1]}</i><span>${esc(x.opp)} (${x.oppR})<br><small>${esc(x.tc)} · ${esc(x.why)}</small></span><span style="color:${x.delta > 0 ? '#6cc58a' : x.delta < 0 ? '#ef7a62' : 'var(--mut)'}">${x.delta > 0 ? '+' : ''}${x.delta}</span></button>`;
+    return `<button class="hrow" data-h="${i}" style="width:100%;text-align:left"><i style="background:${c[0]}">${c[1]}</i><span><bdi translate="no">${esc(x.opp)}</bdi> (${x.oppR})<br><small>${esc(x.tc)} · ${esc(x.why)}</small></span><span style="color:${x.delta > 0 ? '#6cc58a' : x.delta < 0 ? '#ef7a62' : 'var(--mut)'}">${x.delta > 0 ? '+' : ''}${x.delta}</span></button>`;
   }).join('') : '<p class="pnote">Hali onlayn o‘yin o‘ynalmadi.</p>';
   if (O.hist.length) h += '<p class="pnote">O‘yinni bossangiz, uning tahlili ochiladi.</p>';
   el.innerHTML = h;
   const b = id => el.querySelector(id);
   if (b('#oCancel')) b('#oCancel').onclick = cancelWaiting;
+  if (b('#oTg')) b('#oTg').onclick = () => tgShare(`https://t.me/${O.tgBot}?startapp=o_${O.invite.gid}`, `${O.prof ? O.prof.nick : 'Do‘stingiz'} sizni Ace Chess’da ${TCO[O.tcI][1]} o‘yiniga chaqirmoqda ♟`);
   if (b('#oCopy')) b('#oCopy').onclick = async () => {
     const inp = b('#oUrl');
     try { await navigator.clipboard.writeText(inp.value); b('#oCopy').textContent = 'Nusxalandi'; } catch (e) { inp.select(); }
@@ -837,7 +855,7 @@ async function challenge(f) {
   } catch (e) { console.error(e); FZ.say('Chaqirib bo‘lmadi: ' + (e.code || e.message), 'bad'); }
 }
 const friendRows = (list, small) => list.map(f => `<div class="frow"><i class="dot2${f.on ? ' on' : ''}" title="${f.on ? 'onlayn' : 'oflayn'}"></i>
-  <button class="fname" data-u="${esc(f.uid)}">${esc(f.nick || '…')} <small>(${f.rating ?? '—'})</small></button>
+  <button class="fname" data-u="${esc(f.uid)}"><bdi translate="no">${esc(f.nick || '…')}</bdi> <small>(${f.rating ?? '—'})</small></button>
   <button class="fbtn" data-c="${esc(f.uid)}">Chaqirish</button>${small ? '' : `<button class="fbtn sec" data-r="${esc(f.uid)}" aria-label="O‘chirish">✕</button>`}</div>`).join('');
 function bindFriendRows(el) {
   for (const b of el.querySelectorAll('[data-c]')) b.onclick = () => challenge(O.friends.find(f => f.uid === b.dataset.c));
@@ -859,7 +877,7 @@ async function loadLeader() {
   try {
     const r = await fs.getDocs(fs.query(fs.collection(O.fs, 'users'), fs.orderBy(t, 'desc'), fs.limit(50)));
     if (O.lb.tab !== t) return;
-    O.lb.rows = r.docs.map(d => ({ uid: d.id, ...d.data() }));
+    O.lb.rows = r.docs.map(d => ({ uid: d.id, ...d.data() })).filter(x => !x.banned);
   } catch (e) { console.error(e); O.lb.rows = []; O.lb.err = e.code || e.message; }
   renderLeader();
 }
@@ -869,13 +887,13 @@ function renderLeader() {
   let body;
   if (O.err) body = '<p class="pnote">Reyting jadvali uchun internet va Firebase ulanishi kerak.</p>';
   else if (!O.ready) body = '<p class="pnote"><span class="spin"></span>Ulanmoqda…</p>';
-  else if (!O.user) body = `<div class="card2"><h3>Reyting jadvali</h3><p>Jadvalni ko‘rish uchun Google hisobingiz bilan kiring.</p><button class="gbtn" id="lIn">${GSVG}Google orqali kirish</button></div>`;
+  else if (!O.user) body = `<div class="card2"><h3>Reyting jadvali</h3><p>Jadvalni ko‘rish uchun ${accTxt()} bilan kiring.</p><button class="gbtn" id="lIn">${signLbl()}</button></div>`;
   else if (!O.lb.rows) body = '<p class="pnote"><span class="spin"></span>Yuklanmoqda…</p>';
   else if (!O.lb.rows.length) body = '<p class="pnote">Hali hech kim yo‘q. Birinchi bo‘ling!</p>';
   else {
     const t = O.lb.tab;
     body = '<div class="psec lb">' + O.lb.rows.map((r, i) => `<button class="lrow${r.uid === O.user.uid ? ' me' : ''}" data-u="${esc(r.uid)}">
-      <span class="rkn${i < 3 ? ' m' + i : ''}">${i + 1}</span><span class="nm">${esc(r.nick)}${t === 'rating' || t.startsWith('rt.') ? `<small>${(r.w || 0) + (r.d || 0) + (r.l || 0)} o‘yin</small>` : ''}</span><b>${getv(r, t) ?? '—'}</b></button>`).join('') + '</div>';
+      <span class="rkn${i < 3 ? ' m' + i : ''}">${i + 1}</span><span class="nm"><bdi translate="no">${esc(r.nick)}</bdi>${t === 'rating' || t.startsWith('rt.') ? `<small>${(r.w || 0) + (r.d || 0) + (r.l || 0)} o‘yin</small>` : ''}</span><b>${getv(r, t) ?? '—'}</b></button>`).join('') + '</div>';
   }
   el.innerHTML = `<div class="phead"><div class="pav">★</div><div><h1>Reyting jadvali</h1><small>Eng kuchli 50 ta o‘yinchi</small></div></div>${tabs}${body}`;
   for (const b of el.querySelectorAll('.lbt button')) b.onclick = () => { O.lb = { tab: b.dataset.t, rows: null }; renderLeader(); loadLeader(); };
@@ -905,7 +923,7 @@ const fdate = t => { if (!t) return ''; const d = t.toDate ? t.toDate() : new Da
 function histRows(list) {
   return list.map((x, i) => {
     const c = x.res === 'w' ? ['#4fae6f', '✓'] : x.res === 'l' ? ['#de3f2c', '✗'] : ['#6d7893', '='];
-    return `<button class="hrow" data-h="${i}" style="width:100%;text-align:left"><i style="background:${c[0]}">${c[1]}</i><span>${esc(x.opp)} (${x.oppR}) · ${x.color === 'w' ? 'oqlar' : 'qoralar'}<br><small>${esc(x.tc)} · ${esc(x.why)} · ${fdate(x.at)}</small></span><span style="color:${x.delta > 0 ? '#6cc58a' : x.delta < 0 ? '#ef7a62' : 'var(--mut)'}">${x.delta > 0 ? '+' : ''}${x.delta}</span></button>`;
+    return `<button class="hrow" data-h="${i}" style="width:100%;text-align:left"><i style="background:${c[0]}">${c[1]}</i><span><bdi translate="no">${esc(x.opp)}</bdi> (${x.oppR}) · ${x.color === 'w' ? 'oqlar' : 'qoralar'}<br><small>${esc(x.tc)} · ${esc(x.why)} · ${fdate(x.at)}</small></span><span style="color:${x.delta > 0 ? '#6cc58a' : x.delta < 0 ? '#ef7a62' : 'var(--mut)'}">${x.delta > 0 ? '+' : ''}${x.delta}</span></button>`;
   }).join('');
 }
 function statsHtml(p, puzzleR) {
@@ -924,6 +942,7 @@ function renderProfile() {
   const el = $('#profilePage'); if (!el || G.phase !== 'profile') return;
   if (O.err) { el.innerHTML = `<div class="card2"><h3>Profil hozircha ishlamaydi</h3><p>${O.err === 'config' ? 'firebase-config.js sozlanmagan.' : 'Internet yo‘q yoki Firebase’ga ulanib bo‘lmadi. Murabbiy bilan o‘yin, masalalar va darslar internetsiz ham ishlaydi.'}</p></div>`; return; }
   if (!O.ready) { el.innerHTML = '<p class="pnote"><span class="spin"></span>Ulanmoqda…</p>'; return; }
+  if (O.adm && O.isAdmin) { renderAdmin(el); return; }
   if (O.pv) {
     const p = O.pv.prof;
     if (!p) { el.innerHTML = '<p class="pnote"><span class="spin"></span>Yuklanmoqda…</p>'; return; }
@@ -941,12 +960,12 @@ function renderProfile() {
     return;
   }
   if (!O.user) {
-    el.innerHTML = `<div class="card2"><h3>Profilingiz</h3><p>Reyting, o‘yinlar tarixi, do‘stlar va statistikangizni saqlash uchun Google hisobingiz bilan kiring. Parol kerak emas.</p>
-      <button class="gbtn" id="pIn">${GSVG}Google orqali kirish</button>${O.authErr ? `<div class="err">${esc(O.authErr)}</div>` : ''}</div>`;
+    el.innerHTML = `<div class="card2"><h3>Profilingiz</h3><p>Reyting, o‘yinlar tarixi, do‘stlar va statistikangizni saqlash uchun ${accTxt()} bilan kiring. Parol kerak emas.</p>
+      <button class="gbtn" id="pIn">${signLbl()}</button>${O.authErr ? `<div class="err">${esc(O.authErr)}</div>` : ''}</div>`;
     $('#pIn').onclick = signIn; return;
   }
   if (!O.prof) {
-    el.innerHTML = `<div class="card2"><h3>Xush kelibsiz! Nik tanlang</h3><p>Siz ${esc(O.user.email || '')} hisobi bilan kirdingiz. Boshqa o‘yinchilar sizni nik orqali ko‘radi: 3–16 belgi, lotin harflari, raqamlar yoki _.</p>
+    el.innerHTML = `<div class="card2"><h3>Xush kelibsiz! Nik tanlang</h3><p>Siz ${esc(O.user.email || (window.TG && window.TG.inTg ? 'Telegram' : ''))} hisobi bilan kirdingiz. Boshqa o‘yinchilar sizni nik orqali ko‘radi: 3–16 belgi, lotin harflari, raqamlar yoki _.</p>
       <input class="inp" id="pNick" maxlength="16" autocomplete="off" placeholder="masalan: Ace_77" value="${esc(suggestNick())}">
       ${O.nickErr ? `<div class="err">${esc(O.nickErr)}</div>` : ''}
       <button class="bigbtn" id="pSave">Saqlash</button></div>`;
@@ -959,7 +978,7 @@ function renderProfile() {
   const head = O.editNick
     ? `<div style="flex:1"><input class="inp" id="pNick" maxlength="16" value="${esc(p.nick)}" autocomplete="off">${O.nickErr ? `<div class="err">${esc(O.nickErr)}</div>` : ''}
         <div class="pact"><button class="bigbtn" id="pNickOk">Saqlash</button><button class="bigbtn sec" id="pNickNo">Bekor qilish</button></div></div>`
-    : `<div><h1>${esc(p.nick)}<button class="pedit" id="pEdit">Nikni o‘zgartirish</button></h1>
+    : `<div><h1><bdi translate="no">${esc(p.nick)}</bdi><button class="pedit" id="pEdit">Nikni o‘zgartirish</button></h1>
         <small>${esc(O.user.email || '')} · faqat siz ko‘rasiz</small><small>A’zo bo‘lgan sana: ${fdate(p.created) || '—'}</small></div>`;
   const games = histRows(O.hist);
   el.innerHTML = `<div class="phead"><div class="pav">${esc((p.nick || '?')[0])}</div>${head}</div>
@@ -969,7 +988,12 @@ function renderProfile() {
       ${O.fErr ? `<div class="err">${esc(O.fErr)}</div>` : ''}
       ${O.friends && O.friends.length ? friendRows(O.friends) : '<p class="pnote">Hali do‘st qo‘shilmagan. Do‘stingizning nikini yozib, «Qo‘shish»ni bosing.</p>'}</div>
     <div class="psec"><h2>Oxirgi onlayn o‘yinlar</h2>${games || '<p class="pnote">Hali onlayn o‘yin o‘ynalmadi.</p>'}${games ? '<p class="pnote">O‘yinni bossangiz, uning tahlili ochiladi.</p>' : ''}</div>
-    <div class="pact"><button class="bigbtn" id="pPlay">Onlayn o‘ynash</button><button class="bigbtn sec" id="pLb">Reyting jadvali</button><button class="bigbtn sec" id="pOut">Hisobdan chiqish</button></div>`;
+    ${settingsHtml()}
+    <div class="pact"><button class="bigbtn" id="pPlay">Onlayn o‘ynash</button><button class="bigbtn sec" id="pLb">Reyting jadvali</button><button class="bigbtn sec" id="pGrow">📈 Mening o‘sishim</button><button class="bigbtn sec" id="pOut">Hisobdan chiqish</button>${O.isAdmin ? '<button class="bigbtn sec" id="pAdm">🛡 Moderatsiya</button>' : ''}</div>
+    <p class="pnote uidline">Hisob ID: <code translate="no">${esc(O.user.uid)}</code></p>`;
+  bindSettings(el);
+  if ($('#pAdm')) $('#pAdm').onclick = () => { O.adm = { tab: 'reports' }; renderProfile(); adminLoad(); };
+  if ($('#pGrow')) $('#pGrow').onclick = () => { if (window.GROW) window.GROW.open(); };
   if (O.editNick) {
     const inp = $('#pNick'); inp.focus(); inp.select();
     $('#pNickOk').onclick = () => changeNick(inp.value);
@@ -989,7 +1013,8 @@ async function saveStat(obj) {
   try { const { fs } = O.sdk; await fs.updateDoc(fs.doc(O.fs, 'users', O.user.uid), obj); } catch (e) { console.error(e); }
 }
 function suggestNick() {
-  const base = String((O.user && (O.user.displayName || (O.user.email || '').split('@')[0])) || '')
+  const tu = window.TG && window.TG.user;
+  const base = String((tu && (tu.username || tu.first_name)) || (O.user && (O.user.displayName || (O.user.email || '').split('@')[0])) || '')
     .normalize('NFKD').replace(/[^A-Za-z0-9_]/g, '').slice(0, 14);
   return base.length >= 3 ? base : '';
 }
@@ -1090,7 +1115,7 @@ function lobbyExtras() {
   let h = '';
   const dl = O.daily || [];
   h += `<div class="row" style="margin-top:14px"><span>Kunlik o‘yinlarim</span></div>`;
-  h += dl.length ? dl.map(d => `<button class="hrow xrow" data-dg="${esc(d.gid)}"><i style="background:${d.mine ? '#d6ae3a' : '#6d7893'}">${d.mine ? '!' : '…'}</i><span>${esc(d.opp)} · ${d.color === 'w' ? 'oqlar' : 'qoralar'}<br><small>${d.mine ? `Navbat sizda · ${fmt(d.left)} qoldi` : 'Raqib navbati'}</small></span><span>Ochish</span></button>`).join('')
+  h += dl.length ? dl.map(d => `<button class="hrow xrow" data-dg="${esc(d.gid)}"><i style="background:${d.mine ? '#d6ae3a' : '#6d7893'}">${d.mine ? '!' : '…'}</i><span><bdi translate="no">${esc(d.opp)}</bdi> · ${d.color === 'w' ? 'oqlar' : 'qoralar'}<br><small>${d.mine ? `Navbat sizda · ${fmt(d.left)} qoldi` : 'Raqib navbati'}</small></span><span>Ochish</span></button>`).join('')
     : '<p class="pnote">Kunlik o‘yin yo‘q. Vaqt nazoratidan “1 kun”ni tanlang — har yurishga 1 kun beriladi.</p>';
   if (!pushOn()) h += `<button class="bigbtn sec" id="xPush">🔔 Bildirishnomalarni yoqish</button>`;
   h += `<div class="row" style="margin-top:14px"><span>Turnirlar</span></div>
@@ -1098,10 +1123,10 @@ function lobbyExtras() {
       <div class="link"><input class="inp" id="xTName" maxlength="40" placeholder="Turnir nomi"><button id="xTNew">Yaratish</button></div>
       <div class="link"><input class="inp" id="xTCode" maxlength="40" placeholder="Turnir kodi"><button id="xTJoin">Qo‘shilish</button></div>
       ${O.tErr ? `<div class="err">${esc(O.tErr)}</div>` : ''}</div>`;
-  if ((O.tours || []).length) h += O.tours.map(t => `<button class="hrow xrow" data-tv="${esc(t.tid)}"><i style="background:#45608c">🏆</i><span>${esc(t.name)}<br><small>kod: ${esc(t.tid)}</small></span><span>Ochish</span></button>`).join('');
+  if ((O.tours || []).length) h += O.tours.map(t => `<button class="hrow xrow" data-tv="${esc(t.tid)}"><i style="background:#45608c">🏆</i><span><bdi translate="no">${esc(t.name)}</bdi><br><small>kod: ${esc(t.tid)}</small></span><span>Ochish</span></button>`).join('');
   if ((O.live || []).length) {
     h += `<div class="row" style="margin-top:14px"><span>Jonli o‘yinlar</span></div>`;
-    h += O.live.map(x => `<button class="hrow xrow" data-sp="${esc(x.gid)}"><i style="background:#c0392b">●</i><span>${esc(x.w.nick)} (${x.w.rating}) — ${esc(x.b.nick)} (${x.b.rating})<br><small>${esc(x.tc)}</small></span><span>Tomosha</span></button>`).join('');
+    h += O.live.map(x => `<button class="hrow xrow" data-sp="${esc(x.gid)}"><i style="background:#c0392b">●</i><span><bdi translate="no">${esc(x.w.nick)}</bdi> (${x.w.rating}) — <bdi translate="no">${esc(x.b.nick)}</bdi> (${x.b.rating})<br><small>${esc(x.tc)}</small></span><span>Tomosha</span></button>`).join('');
   }
   return h;
 }
@@ -1155,12 +1180,12 @@ function renderTour(el, ctl) {
   }
   const table = T.players.slice().sort((a, b) => pts[b.uid].pts - pts[a.uid].pts || pts[a.uid].n - pts[b.uid].n);
   const st = { open: 'Ro‘yxatdan o‘tish davom etmoqda', run: 'Turnir davom etmoqda', done: 'Turnir yakunlandi' }[T.status];
-  let h = `<div class="card2"><h3>🏆 ${esc(T.name)}</h3><p>${st} · ${esc(T.tc.label)} · ${T.players.length} o‘yinchi</p>
+  let h = `<div class="card2"><h3>🏆 <bdi translate="no">${esc(T.name)}</bdi></h3><p>${st} · ${esc(T.tc.label)} · ${T.players.length} o‘yinchi</p>
     <div class="link"><input class="inp" readonly value="${esc(O.tv)}" id="xTid"><button id="xTCopy">Kodni nusxalash</button></div>
     ${T.status === 'open' ? `<p class="pnote">Do‘stlaringizga shu kodni yuboring: Onlayn → Turnirlar → “Qo‘shilish”.</p>` : ''}
     ${T.status === 'open' && T.owner === me ? `<button class="bigbtn" id="xTStart" ${T.players.length < 2 ? 'disabled' : ''}>Turnirni boshlash</button>` : ''}
     ${O.tErr ? `<div class="err">${esc(O.tErr)}</div>` : ''}</div>`;
-  h += `<div class="row"><span>Natijalar jadvali</span></div><div class="psec lb">${table.map((p, i) => `<div class="lrow${p.uid === me ? ' me' : ''}"><span class="rkn${i < 3 && T.status !== 'open' ? ' m' + i : ''}">${i + 1}</span><span class="nm">${esc(p.nick)}<small>${pts[p.uid].n} o‘yin</small></span><b>${pts[p.uid].pts}</b></div>`).join('')}</div>`;
+  h += `<div class="row"><span>Natijalar jadvali</span></div><div class="psec lb">${table.map((p, i) => `<div class="lrow${p.uid === me ? ' me' : ''}"><span class="rkn${i < 3 && T.status !== 'open' ? ' m' + i : ''}">${i + 1}</span><span class="nm"><bdi translate="no">${esc(p.nick)}</bdi><small>${pts[p.uid].n} o‘yin</small></span><b>${pts[p.uid].pts}</b></div>`).join('')}</div>`;
   const mine = (T.pairs || []).map((p, i) => ({ ...p, i })).filter(p => p.w === me || p.b === me);
   if (mine.length) {
     h += `<div class="row" style="margin-top:12px"><span>Mening o‘yinlarim</span></div>`;
@@ -1194,7 +1219,7 @@ async function playPair(i) {
   const { db } = O.sdk;
   try {
     const gref = db.push(db.ref(O.db, 'games'));
-    const g = { status: 'waiting', mode: 'tour', t: tid, p: i, tc: T.tc, moves: '', created: db.serverTimestamp() };
+    const g = { status: 'waiting', mode: 'tour', t: tid, p: i, tc: T.tc, moves: '', turn: 'w', created: db.serverTimestamp() };
     g[col] = meP(T.tc);
     await db.set(gref, g);
     await api('tour', { action: 'setgid', tid, p: i, gid: gref.key });
@@ -1206,8 +1231,223 @@ async function playPair(i) {
   } catch (e) { console.error(e); O.tErr = 'O‘yinni yaratib bo‘lmadi: ' + e.message; loadTour(); }
 }
 
+/* ---------- Telegram (Mini App) orqali kirish va ulashish ---------- */
+function accTxt() { return window.TG && window.TG.inTg ? 'Telegram hisobingiz' : 'Google hisobingiz'; }
+const TGSVG = '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M21.9 4.6 18.8 19.3c-.2 1-.8 1.3-1.7.8l-4.6-3.4-2.2 2.1c-.3.3-.5.5-1 .5l.3-4.8 8.8-7.9c.4-.3-.1-.5-.6-.2L6.9 13.2 2.3 11.8c-1-.3-1-1 .2-1.5L20.6 3.3c.8-.3 1.6.2 1.3 1.3z"/></svg>';
+function signTxt() { return window.TG && window.TG.inTg ? 'Telegram orqali kirish' : 'Google orqali kirish'; }
+function signLbl() { return (window.TG && window.TG.inTg ? TGSVG : GSVG) + signTxt(); }
+async function tgSignIn() {
+  const T = window.TG; if (!T || !T.inTg) return;
+  O.authErr = '';
+  try {
+    const initData = await T.waitInitData();
+    if (!initData) throw new Error('Telegram ma’lumotlari topilmadi');
+    let j;
+    if (window.__API__) j = await window.__API__('tg', { a: 'auth', initData });
+    else {
+      const r = await fetch('/api/tg', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ a: 'auth', initData }) });
+      j = await r.json().catch(() => ({}));
+      if (!r.ok) throw new Error(j.error === 'config' ? 'server hali sozlanmagan' : (j.error || 'server ' + r.status));
+    }
+    if (j.bot) O.tgBot = j.bot;
+    if (j.start && T.startParam == null) T.startParam = j.start;
+    await O.sdk.auth.signInWithCustomToken(O.auth, j.token);
+  } catch (e) { console.error(e); O.authErr = String(e.code || '').includes('user-disabled') ? 'Bu hisob qoidabuzarlik uchun bloklangan.' : 'Telegram orqali kirib bo‘lmadi: ' + (e.message || e.code); paintAll(); }
+}
+async function tgInfo() {
+  if (O.tgBot !== undefined || window.__FB_MOCK__ && !window.__API__) return;
+  O.tgBot = '';
+  try {
+    const j = window.__API__ ? await window.__API__('tg', { a: 'info' }) : await (await fetch('/api/tg?a=info')).json();
+    O.tgBot = (j && j.bot) || ''; paintAll(); if (G.phase === 'profile') renderProfile();
+  } catch (e) { O.tgBot = ''; }
+}
+function tgShare(link, text) {
+  const u = `https://t.me/share/url?url=${encodeURIComponent(link)}&text=${encodeURIComponent(text)}`;
+  if (window.TG && window.TG.inTg) window.TG.openTg(u); else window.open(u, '_blank', 'noopener');
+}
+
+/* ---------- Profil sozlamalari: eslatma, Telegram, bildirishnoma, bulut ---------- */
+function settingsHtml() {
+  const p = O.prof, tl = O.tgLink;
+  return `<div class="psec"><h2>Sozlamalar</h2>
+    <label class="gchk"><input type="checkbox" id="sRemind" ${p.remind ? 'checked' : ''}> Har kuni kunlik masala haqida eslatish</label>
+    ${!pushOn() && !(window.TG && window.TG.inTg) ? `<button class="bigbtn sec" id="sPush">🔔 Brauzer bildirishnomalarini yoqish</button>` : ''}
+    ${O.tgBot && !(window.TG && window.TG.inTg) ? (tl && tl.linked ? `<p class="pnote">✅ Telegram bog‘langan${tl.username ? ': @' + esc(tl.username) : ''}. Xabarlar Telegram’ga keladi.</p>`
+      : `<button class="bigbtn tgbtn" id="sTg">${TGSVG}Telegram’ga bog‘lash</button><p class="pnote">Bog‘lasangiz, takliflar va eslatmalar Telegram’ga keladi, Telegram ichida ham shu hisob bilan o‘ynaysiz.</p>`) : ''}
+    <p class="pnote">☁ O‘yinlar arxivi, xatolarim, darslar va sozlamalar hisobingizda saqlanadi${O.syncAt ? ` (oxirgi sinxronlash: ${new Date(O.syncAt).toLocaleTimeString('uz', { hour: '2-digit', minute: '2-digit' })})` : ''}.</p></div>`;
+}
+function bindSettings(el) {
+  const q = id => el.querySelector(id);
+  if (q('#sRemind')) q('#sRemind').onchange = async e => {
+    const on = e.target.checked; O.prof.remind = on;
+    if (on && window.TG && window.TG.inTg && window.TG.requestWrite) window.TG.requestWrite(ok => { if (!ok) FZ.say('Eslatma Telegram’ga kelishi uchun botga xabar yuborishga ruxsat bering.', 'bad'); });
+    try { const { fs } = O.sdk; await fs.updateDoc(fs.doc(O.fs, 'users', O.user.uid), { remind: on }); FZ.say(on ? 'Har kuni eslatma keladi' + (pushOn() || (O.tgLink && O.tgLink.linked) || (window.TG && window.TG.inTg) ? '.' : ' — buning uchun bildirishnomani yoqing yoki Telegram’ni bog‘lang.') : 'Eslatma o‘chirildi.', 'good'); }
+    catch (x) { FZ.say('Saqlab bo‘lmadi: ' + (x.code || x.message), 'bad'); }
+  };
+  if (q('#sPush')) q('#sPush').onclick = enablePush;
+  if (q('#sTg')) q('#sTg').onclick = async () => {
+    try { const j = await api('tg', { a: 'link' }); window.open(j.url, '_blank', 'noopener'); FZ.say('Telegram ochildi: “Start” tugmasini bosing. Keyin bu sahifaga qayting.', 'good'); setTimeout(tgStatus, 15000); }
+    catch (x) { FZ.say('Bog‘lab bo‘lmadi: ' + x.message, 'bad'); }
+  };
+  if (!O.tgLinkLoaded && O.tgBot) { O.tgLinkLoaded = true; tgStatus(); }
+  if (O.isAdmin === undefined) whoami();
+}
+async function tgStatus() { try { O.tgLink = await api('tg', { a: 'status' }); if (G.phase === 'profile') renderProfile(); } catch (e) {} }
+async function whoami() {
+  O.isAdmin = false;
+  try { const j = await api('admin', { action: 'whoami' }); O.isAdmin = !!j.admin; if (O.isAdmin && G.phase === 'profile') renderProfile(); } catch (e) {}
+}
+
+/* ---------- Moderatsiya sahifasi ---------- */
+async function adminLoad() {
+  const A = O.adm; if (!A) return; A.busy = true; A.err = ''; renderProfile();
+  try {
+    if (A.tab === 'reports') A.reports = (await api('admin', { action: 'reports' })).list;
+    else if (A.tab === 'errors') A.errors = (await api('admin', { action: 'errors' })).list;
+    else if (A.tab === 'user' && A.q) A.user = (await api('admin', { action: 'user', nick: A.q })).user;
+  } catch (e) { A.err = e.message; }
+  A.busy = false; renderProfile();
+}
+async function adminAct(action, uid, extra) {
+  try { await api('admin', { action, uid, ...extra }); FZ.say('Bajarildi.', 'good'); } catch (e) { FZ.say('Xato: ' + e.message, 'bad'); }
+  adminLoad();
+}
+const RSN = { haqorat: 'haqorat', dvigatel: 'dvigatel', spam: 'spam' };
+function adminUserCard(u) {
+  return `<div class="acard"><div class="arow"><b translate="no">${esc(u.nick)}</b><span>${u.banned ? '<em class="ban">bloklangan</em>' : ''} Blits ${(u.rt && u.rt.blitz) || u.rating} · ${u.w}/${u.d}/${u.l}</span></div>
+    <div class="abtns"><button data-ad="ban" data-u="${esc(u.uid)}" data-on="${u.banned ? 0 : 1}">${u.banned ? 'Blokdan chiqarish' : 'Bloklash'}</button><button data-ad="reset" data-u="${esc(u.uid)}">Reytingni 1200 ga qaytarish</button><button data-ad="dismiss" data-u="${esc(u.uid)}">Shikoyatlarni yopish</button><button data-ad="view" data-n="${esc(u.nick)}">O‘yinlari</button></div></div>`;
+}
+function renderAdmin(el) {
+  const A = O.adm;
+  let h = `<div class="phead"><div class="pav">🛡</div><div><h1>Moderatsiya</h1><small>Faqat administratorlar ko‘radi</small></div></div>
+    <div class="ttabs">${[['reports', 'Shikoyatlar'], ['errors', 'Sayt xatolari'], ['user', 'O‘yinchi']].map(([k, n]) => `<button data-at="${k}" class="${A.tab === k ? 'on' : ''}">${n}</button>`).join('')}</div>`;
+  if (A.err) h += `<div class="err">${esc(A.err)}</div>`;
+  if (A.busy) h += '<p class="pnote"><span class="spin"></span>Yuklanmoqda…</p>';
+  else if (A.tab === 'reports') {
+    const L = A.reports || [];
+    h += L.length ? L.map(g => `<div class="acard"><div class="arow"><b>${g.from} kishi shikoyat qilgan</b><span>${Object.entries(g.reasons).map(([k, v]) => `${RSN[k] || esc(k)} ×${v}`).join(', ')}</span></div>${adminUserCard(g.user)}</div>`).join('')
+      : '<p class="pnote">Shikoyatlar yo‘q.</p>';
+  } else if (A.tab === 'errors') {
+    const L = A.errors || [];
+    h += L.length ? L.map(x => `<details class="acard"><summary><b>${x.count}×</b> ${esc(x.msg)}<small> · ${esc(x.ver || '')} · ${x.last ? new Date(x.last).toLocaleString('uz') : ''}</small></summary><pre>${esc(x.stack || '')}\n${esc(x.url || '')}\n${esc(x.ua || '')}</pre></details>`).join('')
+      : '<p class="pnote">Xatolar qayd etilmagan.</p>';
+  } else {
+    h += `<div class="link"><input class="inp" id="aQ" maxlength="16" placeholder="O‘yinchi niki" value="${esc(A.q || '')}"><button id="aFind">Qidirish</button></div>`;
+    if (A.user) h += adminUserCard(A.user) + `<div class="psec"><h2>Oxirgi o‘yinlari</h2>${(A.user.games || []).map(g => `<div class="trow2"><span><bdi translate="no">${esc(g.opp)}</bdi> · ${esc(g.tc)} · ${g.n} yurish · ${esc(g.why)}</span><b>${g.res === 'w' ? 'G‘' : g.res === 'l' ? 'M' : g.res === 'd' ? '½' : '×'} ${g.delta > 0 ? '+' : ''}${g.delta}</b></div>`).join('') || '<p class="pnote">O‘yin yo‘q.</p>'}</div>`;
+  }
+  h += `<div class="pact"><button class="bigbtn sec" id="aBack">Profilga qaytish</button></div>`;
+  el.innerHTML = h;
+  for (const b of el.querySelectorAll('[data-at]')) b.onclick = () => { A.tab = b.dataset.at; adminLoad(); };
+  for (const b of el.querySelectorAll('[data-ad]')) b.onclick = () => {
+    const a = b.dataset.ad;
+    if (a === 'view') { A.tab = 'user'; A.q = b.dataset.n; adminLoad(); return; }
+    if (a === 'ban' && b.dataset.on === '1' && !confirm('Bu o‘yinchini bloklaysizmi? U saytga kira olmaydi.')) return;
+    adminAct(a, b.dataset.u, a === 'ban' ? { on: b.dataset.on === '1' } : {});
+  };
+  if ($('#aFind')) { const go = () => { A.q = $('#aQ').value.trim(); adminLoad(); }; $('#aFind').onclick = go; $('#aQ').onkeydown = e => { if (e.key === 'Enter') go(); }; }
+  $('#aBack').onclick = () => { O.adm = null; renderProfile(); };
+}
+
+/* ---------- Bulutda saqlash: mahalliy ma'lumotlarni hisob bilan sinxronlash ---------- */
+const SYNC_KEYS = ['ace-arch', 'ace-mist', 'ace-learn', 'ace-open', 'ace-end', 'ace-guide-hist', 'ace-vis', 'farzin-pz', 'farzin', 'ace-acc', 'ace-prh', 'ace-imp', 'ace-pts'];
+const rawSet = Storage.prototype.setItem;
+const lsGet = k => { try { return localStorage.getItem(k); } catch (e) { return null; } };
+const smeta = () => { try { return JSON.parse(lsGet('ace-sync-meta') || '{}'); } catch (e) { return {}; } };
+function sTouch(k) { const m = smeta(); m[k] = Date.now(); try { rawSet.call(localStorage, 'ace-sync-meta', JSON.stringify(m)); } catch (e) {} }
+Storage.prototype.setItem = function (k, v) {
+  rawSet.call(this, k, v);
+  if (this === window.localStorage && SYNC_KEYS.includes(k) && !O.syncing) { sTouch(k); sDirty(k); }
+};
+const unionBy = (idf, cap, sortf, pick) => (a, b) => {
+  const m = new Map();
+  for (const x of [...(Array.isArray(a) ? a : []), ...(Array.isArray(b) ? b : [])]) { if (!x) continue; const id = idf(x); const y = m.get(id); m.set(id, y && pick ? pick(y, x) : (y || x)); }
+  const out = [...m.values()]; if (sortf) out.sort(sortf); return out.slice(-cap);
+};
+function objMax(a, b) {
+  if (Array.isArray(a) || Array.isArray(b)) return [...new Set([...(a || []), ...(b || [])])];
+  if (a && b && typeof a === 'object' && typeof b === 'object') { const o = { ...a }; for (const k of Object.keys(b)) o[k] = k in a ? objMax(a[k], b[k]) : b[k]; return o; }
+  if (typeof a === 'number' && typeof b === 'number') return Math.max(a, b);
+  if (typeof a === 'boolean' || typeof b === 'boolean') return !!(a || b);
+  return b ?? a;
+}
+const MERGE = {
+  'ace-arch': unionBy(x => x.d + '|' + x.k, 100, (x, y) => x.d - y.d),
+  'ace-mist': unionBy(x => x.id, 300, (x, y) => (x.at || 0) - (y.at || 0), (x, y) => ((y.u || 0) > (x.u || 0) ? y : x)),
+  'ace-guide-hist': unionBy(x => x.d, 50, (x, y) => x.d - y.d),
+  'ace-acc': unionBy(x => x.d + '|' + (x.id || ''), 300, (x, y) => x.d - y.d),
+  'ace-prh': unionBy(x => x.t, 400, (x, y) => x.t - y.t),
+  'ace-learn': objMax, 'ace-open': objMax, 'ace-end': objMax, 'ace-pts': objMax,
+};
+function mergeKey(k, l, r, lu, ru) {
+  if (MERGE[k]) return MERGE[k](l, r);
+  if (k === 'farzin-pz') {
+    const n = ru > lu ? { ...l, ...r } : { ...r, ...l };
+    n.rb = Math.max(l.rb || 0, r.rb || 0); n.b = Math.max(l.b || 0, r.b || 0);
+    n.seen = [...new Set([...(r.seen || []), ...(l.seen || [])])].slice(-600);
+    if ((r.dst && r.dst.last || '') > (l.dst && l.dst.last || '')) n.dst = r.dst; else if (l.dst) n.dst = l.dst;
+    n.ds = (r.ds || '') > (l.ds || '') ? r.ds : l.ds;
+    n.ts = objMax(l.ts || {}, r.ts || {});
+    return n;
+  }
+  return ru > lu ? r : l; // oxirgi o'zgartirilgani
+}
+async function sUpload(k, v) {
+  if (!O.user || !O.prof || v == null || v.length > 900000 || new Blob([v]).size > 1000000) return;
+  try { const { fs } = O.sdk; await fs.setDoc(fs.doc(O.fs, 'users', O.user.uid, 'sync', k), { v, u: smeta()[k] || Date.now() }); O.syncAt = Date.now(); }
+  catch (e) { console.error('sync', k, e.code || e.message); }
+}
+function sDirty(k) {
+  (O.dirty || (O.dirty = new Set())).add(k);
+  clearTimeout(O.syncT); O.syncT = setTimeout(sFlush, 5000);
+}
+function sFlush() {
+  clearTimeout(O.syncT);
+  if (!O.user || !O.prof || !O.dirty || !O.dirty.size) return;
+  const ks = [...O.dirty]; O.dirty.clear();
+  for (const k of ks) sUpload(k, lsGet(k));
+}
+async function syncPull() {
+  if (!O.user || !O.prof) return;
+  const { fs } = O.sdk;
+  let snap; try { snap = await fs.getDocs(fs.collection(O.fs, 'users', O.user.uid, 'sync')); } catch (e) { console.error('sync pull', e.code || e.message); return; }
+  const remote = {}; snap.docs.forEach(d => { remote[d.id] = d.data(); });
+  const meta = smeta(); let changed = false;
+  for (const k of SYNC_KEYS) {
+    const r = remote[k], lRaw = lsGet(k);
+    let l = null, rv = null;
+    try { l = lRaw ? JSON.parse(lRaw) : null; } catch (e) {}
+    try { rv = r && r.v ? JSON.parse(r.v) : null; } catch (e) {}
+    const merged = rv == null ? l : l == null ? rv : mergeKey(k, l, rv, meta[k] || 0, r.u || 0);
+    if (merged == null) continue;
+    const mStr = JSON.stringify(merged);
+    if (mStr !== lRaw) { O.syncing = true; try { rawSet.call(localStorage, k, mStr); } catch (e) {} O.syncing = false; changed = true; }
+    if (!r || mStr !== r.v) { if (!meta[k]) sTouch(k); sUpload(k, mStr); }
+  }
+  O.syncAt = Date.now();
+  if (changed && FZ.syncReload) FZ.syncReload();
+}
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') sFlush(); });
+
 addEventListener('online', () => paintAll()); addEventListener('offline', () => paintAll());
-FZ.on = { open, render, bar, canMove, move, busy, openProfile, puzzleRated, openLeader, saveStat, prof: () => O.prof, isMyTurn: () => inGame() && O.g.status === 'active' && G.st.t === O.color, isActive: () => inGame() && O.g.status === 'active' && !!O.color };
+/* ---------- "O'sishim" sahifasi uchun onlayn reyting tarixi ---------- */
+async function ratingHist() {
+  if (!O.user || !O.prof) return null;
+  const { fs } = O.sdk;
+  const r = await fs.getDocs(fs.query(fs.collection(O.fs, 'users', O.user.uid, 'games'), fs.orderBy('at', 'desc'), fs.limit(150)));
+  const ms = x => (x && x.toMillis ? x.toMillis() : +x || 0);
+  const rt = O.prof.rt || {}, cur = {}, out = {};
+  for (const d of r.docs) {
+    const g = d.data(); if (g.res === 'x') continue;
+    const c = g.cat || 'blitz';
+    if (cur[c] == null) cur[c] = rt[c] || O.prof.rating || 1200;
+    (out[c] = out[c] || []).push({ t: ms(g.at), r: cur[c], opp: g.opp || '', res: g.res, d: g.delta || 0 });
+    cur[c] -= g.delta || 0;
+  }
+  for (const c in out) { const L = out[c].reverse(); L.unshift({ t: L[0].t - 60000, r: cur[c], start: 1 }); }
+  return out;
+}
+FZ.on = { open, render, bar, canMove, move, busy, openProfile, puzzleRated, openLeader, saveStat, ratingHist, signedIn: () => !!(O.user && O.prof), prof: () => O.prof, isMyTurn: () => inGame() && O.g.status === 'active' && G.st.t === O.color, isActive: () => inGame() && O.g.status === 'active' && !!O.color };
 const rNew = document.getElementById('rNew');
 if (rNew) { const old = rNew.onclick; rNew.onclick = () => (G.fromOnline ? (G.fromOnline = false, toLobby()) : old && old()); }
 if (location.hash === '#onlayn' || new URLSearchParams(location.search).get('o')) open();
